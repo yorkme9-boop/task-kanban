@@ -1,0 +1,4662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="macOS 风格个人任务看板：今日打卡、本周看板、周期打卡、逾期顺延提醒、智能快捷键录入、核心目标追踪与每周复盘闭环。" />
+  <title>个人任务看板 · 今日打卡 & 本周规划</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%231677FF'/><path d='M7 12.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <style>
+    /* Namespaced CSS variables (--kb-*) to avoid colliding with host iframe tokens */
+    body.kb-body {
+      --kb-bg: #EEF1F6;
+      --kb-bg-accent: #E3E8F2;
+      --kb-window: #FFFFFF;
+      --kb-titlebar: #F7F8FA;
+      --kb-surface: #F8FAFC;
+      --kb-surface-hover: #F1F5F9;
+      --kb-card: #FFFFFF;
+      --kb-border: #E5E9F0;
+      --kb-border-strong: #CBD5E1;
+      --kb-text: #111827;
+      --kb-text-secondary: #4B5563;
+      --kb-muted: #6B7280;
+      --kb-faint: #9CA3AF;
+      --kb-blue: #1677FF;
+      --kb-blue-soft: #EBF3FF;
+      --kb-blue-hover: #0958D9;
+      --kb-amber: #D97706;
+      --kb-amber-soft: #FEF3C7;
+      --kb-red: #EF4444;
+      --kb-red-soft: rgba(239, 68, 68, 0.1);
+      --kb-shadow-window: 0 22px 60px -15px rgba(15, 23, 42, 0.14), 0 4px 16px rgba(15, 23, 42, 0.05);
+      --kb-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+      --kb-shadow-float: 0 12px 32px rgba(15, 23, 42, 0.16);
+      --kb-ring-track: #E5E9F0;
+      --kb-modal-backdrop: rgba(15, 23, 42, 0.38);
+
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--kb-text);
+      background: radial-gradient(circle at top left, var(--kb-bg-accent), var(--kb-bg) 55%);
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    body.kb-body.dark-mode {
+      --kb-bg: #0D1117;
+      --kb-bg-accent: #161D2B;
+      --kb-window: #141923;
+      --kb-titlebar: #19202D;
+      --kb-surface: #1B2332;
+      --kb-surface-hover: #222C3E;
+      --kb-card: #18202E;
+      --kb-border: #273245;
+      --kb-border-strong: #37455E;
+      --kb-text: #F1F5F9;
+      --kb-text-secondary: #CBD5E1;
+      --kb-muted: #94A3B8;
+      --kb-faint: #64748B;
+      --kb-blue: #3B82F6;
+      --kb-blue-soft: rgba(59, 130, 246, 0.18);
+      --kb-blue-hover: #60A5FA;
+      --kb-amber: #FBBF24;
+      --kb-amber-soft: rgba(245, 158, 11, 0.18);
+      --kb-red: #F87171;
+      --kb-red-soft: rgba(248, 113, 113, 0.15);
+      --kb-shadow-window: 0 24px 64px rgba(0, 0, 0, 0.55);
+      --kb-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+      --kb-shadow-float: 0 14px 34px rgba(0, 0, 0, 0.6);
+      --kb-ring-track: #273245;
+      --kb-modal-backdrop: rgba(0, 0, 0, 0.62);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    /* macOS Window Shell */
+    .kb-window {
+      max-width: 1420px;
+      margin: 0 auto;
+      background: var(--kb-window);
+      border: 1px solid var(--kb-border);
+      border-radius: 16px;
+      box-shadow: var(--kb-shadow-window);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100vh - 40px);
+    }
+
+    /* Titlebar */
+    .kb-titlebar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--kb-titlebar);
+      border-bottom: 1px solid var(--kb-border);
+      user-select: none;
+    }
+
+    .kb-traffic-lights { display: flex; align-items: center; gap: 8px; }
+    .kb-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.14); }
+    .kb-dot-close { background: #FF5F56; }
+    .kb-dot-min { background: #FFBD2E; }
+    .kb-dot-max { background: #27C93F; }
+
+    .kb-segmented {
+      display: inline-flex;
+      align-items: center;
+      background: var(--kb-border);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+
+    .kb-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--kb-text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 18px;
+      border-radius: 8px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .kb-seg-btn:hover { color: var(--kb-text); }
+    .kb-seg-btn.active {
+      background: var(--kb-blue);
+      color: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(22, 119, 255, 0.28);
+    }
+
+    .kb-titlebar-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .kb-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--kb-border);
+      background: var(--kb-card);
+      color: var(--kb-text-secondary);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .kb-tool-btn:hover {
+      border-color: var(--kb-border-strong);
+      background: var(--kb-surface-hover);
+      color: var(--kb-text);
+    }
+
+    /* Main Content Container */
+    .kb-content {
+      flex: 1;
+      padding: 20px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* Page Header */
+    .kb-page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--kb-border);
+    }
+
+    .kb-header-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .kb-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .kb-h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--kb-text); }
+    .kb-subtitle-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .kb-subtitle { font-size: 13px; color: var(--kb-muted); }
+
+    .kb-nav-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .kb-nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--kb-text-secondary);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .kb-nav-btn:hover {
+      background: var(--kb-card);
+      color: var(--kb-text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .kb-nav-btn.is-away {
+      background: var(--kb-blue);
+      color: #FFFFFF;
+    }
+    .kb-nav-btn.is-away:hover {
+      background: var(--kb-blue-hover);
+      color: #FFFFFF;
+    }
+    .kb-nav-btn.is-current {
+      color: var(--kb-blue);
+      background: var(--kb-blue-soft);
+    }
+
+    .kb-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .kb-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--kb-text);
+      box-shadow: var(--kb-shadow-card);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kb-overdue-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: var(--kb-red-soft);
+      color: #DC2626;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    body.dark-mode .kb-overdue-pill-btn { color: #FCA5A5; }
+
+    /* Rollover Prompt Banner */
+    .kb-rollover-banner {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 11px 15px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.12), rgba(239, 68, 68, 0.08));
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .kb-rollover-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .kb-rollover-msg {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--kb-text);
+      flex-wrap: wrap;
+    }
+
+    .kb-rollover-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .kb-rollover-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(245, 158, 11, 0.35);
+    }
+
+    .kb-rollover-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 10px;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      border-radius: 9px;
+      font-size: 12.5px;
+      flex-wrap: wrap;
+    }
+
+    /* Quick Smart Input Bar */
+    .kb-quick-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kb-quick-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 11px;
+      padding: 5px 6px 5px 12px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .kb-quick-bar:focus-within {
+      border-color: var(--kb-blue);
+      background: var(--kb-card);
+      box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.14);
+    }
+
+    .kb-quick-icon {
+      font-size: 13px;
+      color: var(--kb-blue);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .kb-quick-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      outline: none;
+      font-size: 13px;
+      color: var(--kb-text);
+      padding: 4px 0;
+    }
+
+    .kb-quick-input::placeholder {
+      color: var(--kb-faint);
+    }
+
+    .kb-quick-submit {
+      border: none;
+      background: var(--kb-blue);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: background 0.14s ease;
+    }
+    .kb-quick-submit:hover { background: var(--kb-blue-hover); }
+
+    .kb-kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      padding: 1px 5px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 5px;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border-strong);
+      color: var(--kb-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .kb-parse-preview {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      padding: 0 4px;
+    }
+    .kb-parse-preview[hidden] { display: none; }
+
+    .kb-parse-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      color: var(--kb-text-secondary);
+      font-weight: 600;
+    }
+
+    /* ================= TAB 1: 今日打卡 ================= */
+    .kb-today-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 4px 0 12px;
+    }
+
+    .kb-today-card {
+      width: 100%;
+      max-width: 640px;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      border-radius: 16px;
+      padding: 20px 22px 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kb-today-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .kb-today-card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--kb-text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .kb-today-card-title span.muted { font-weight: 500; font-size: 13px; color: var(--kb-muted); }
+
+    .kb-today-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .kb-today-jump-btn {
+      border: none;
+      background: var(--kb-blue);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 14px;
+      border-radius: 999px;
+      transition: background 0.15s ease;
+    }
+    .kb-today-jump-btn:hover { background: var(--kb-blue-hover); }
+
+    .kb-today-progress-row { display: flex; align-items: center; gap: 14px; }
+
+    .kb-day-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--kb-blue);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(22, 119, 255, 0.28);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kb-progress-track { flex: 1; height: 8px; border-radius: 999px; background: var(--kb-border); overflow: hidden; }
+    .kb-progress-fill { height: 100%; border-radius: 999px; background: var(--kb-blue); transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .kb-mini-fraction {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--kb-text-secondary);
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kb-today-list { display: flex; flex-direction: column; gap: 9px; }
+
+    .kb-today-task {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px 12px 15px;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      border-left-width: 4px;
+      border-radius: 12px;
+      box-shadow: var(--kb-shadow-card);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, opacity 0.16s ease;
+    }
+
+    .kb-today-task:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    .kb-today-task.is-focus {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.05), var(--kb-card) 38%);
+    }
+
+    .kb-today-task.is-overdue {
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .kb-today-task.is-done {
+      background: var(--kb-surface);
+      opacity: 0.84;
+    }
+
+    .kb-checkbox {
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      border: 1.8px solid var(--kb-border-strong);
+      background: var(--kb-card);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+      padding: 0;
+      transition: all 0.15s ease;
+    }
+    .kb-checkbox:hover { border-color: var(--kb-blue); }
+    .kb-checkbox.checked { color: #FFFFFF; }
+
+    .kb-today-task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+    .kb-today-task-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .kb-today-task-title { font-size: 14px; font-weight: 600; color: var(--kb-text); word-break: break-word; }
+
+    .kb-today-task.is-done .kb-today-task-title {
+      text-decoration: line-through;
+      color: var(--kb-muted);
+      font-weight: 500;
+    }
+
+    .kb-today-task-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12px; }
+    .kb-time-text { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .kb-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .kb-badge-focus { background: var(--kb-amber-soft); color: var(--kb-amber); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .kb-badge-repeat { background: var(--kb-blue-soft); color: var(--kb-blue); border: 1px solid rgba(22, 119, 255, 0.25); }
+    .kb-badge-doing { background: rgba(245, 158, 11, 0.14); color: #D97706; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .kb-badge-overdue { background: var(--kb-red-soft); color: var(--kb-red); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .kb-badge-rolled { background: var(--kb-surface); color: var(--kb-muted); border: 1px solid var(--kb-border); }
+
+    .kb-goal-chip {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      color: var(--kb-muted);
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .kb-task-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .kb-focus-btn {
+      border: 1px solid var(--kb-border);
+      background: var(--kb-surface);
+      color: var(--kb-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .kb-focus-btn:hover {
+      border-color: var(--kb-amber);
+      color: var(--kb-amber);
+      background: var(--kb-amber-soft);
+    }
+    .kb-focus-btn.active {
+      background: var(--kb-amber-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: var(--kb-amber);
+    }
+
+    .kb-status-cycle-btn, .kb-inline-rollover-btn {
+      border: 1px solid var(--kb-border);
+      background: var(--kb-surface);
+      color: var(--kb-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 7px;
+      opacity: 0;
+      transition: opacity 0.14s ease, background 0.14s ease;
+      white-space: nowrap;
+    }
+    .kb-today-task:hover .kb-status-cycle-btn,
+    .kb-today-task:hover .kb-inline-rollover-btn,
+    .kb-status-cycle-btn:focus-visible,
+    .kb-inline-rollover-btn:focus-visible { opacity: 1; }
+    .kb-status-cycle-btn:hover { background: var(--kb-surface-hover); color: var(--kb-text); }
+    .kb-inline-rollover-btn { color: var(--kb-blue); border-color: rgba(22, 119, 255, 0.3); opacity: 1; }
+    .kb-inline-rollover-btn:hover { background: var(--kb-blue-soft); }
+
+    .kb-icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--kb-faint);
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.14s ease;
+    }
+    .kb-icon-btn:hover { background: var(--kb-surface-hover); color: var(--kb-text); }
+
+    .kb-add-dashed-btn {
+      width: 100%;
+      padding: 10px 16px;
+      border: 1.5px dashed var(--kb-border-strong);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--kb-text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .kb-add-dashed-btn:hover { border-color: var(--kb-blue); color: var(--kb-blue); background: var(--kb-blue-soft); }
+
+    .kb-legend {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding-top: 4px;
+      font-size: 12px;
+      color: var(--kb-muted);
+    }
+    .kb-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .kb-legend-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    .kb-empty-state {
+      text-align: center;
+      padding: 26px 16px;
+      color: var(--kb-muted);
+      font-size: 13px;
+      background: var(--kb-surface);
+      border-radius: 12px;
+      border: 1px dashed var(--kb-border);
+    }
+
+    /* ================= TAB 2: 本周看板 ================= */
+    .kb-week-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 18px;
+      align-items: start;
+    }
+    .kb-week-layout.sidebar-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kb-board-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+    .kb-board-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .kb-filter-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    .kb-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--kb-border);
+      background: var(--kb-card);
+      color: var(--kb-text-secondary);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .kb-filter-pill:hover { background: var(--kb-surface-hover); color: var(--kb-text); }
+    .kb-filter-pill.active {
+      background: var(--kb-blue);
+      border-color: var(--kb-blue);
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(22, 119, 255, 0.25);
+    }
+
+    .kb-filter-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .kb-filter-pill.active .kb-filter-dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
+
+    .kb-view-toggles {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .kb-columns-scroll { width: 100%; overflow-x: auto; padding-bottom: 4px; }
+
+    .kb-columns-grid {
+      display: grid;
+      gap: 9px;
+    }
+    .kb-columns-grid.weekend-merged {
+      grid-template-columns: repeat(5, minmax(110px, 1fr)) minmax(108px, 0.96fr);
+      min-width: 700px;
+    }
+    .kb-columns-grid.weekend-split {
+      grid-template-columns: repeat(5, minmax(100px, 1.18fr)) repeat(2, minmax(84px, 0.84fr));
+      min-width: 720px;
+    }
+
+    .kb-day-col {
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 440px;
+      min-width: 0;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+    }
+
+    .kb-day-col.is-weekend {
+      background: rgba(148, 163, 184, 0.06);
+    }
+
+    .kb-day-col.is-today,
+    .kb-weekend-sub.is-today {
+      background: linear-gradient(180deg, var(--kb-blue-soft) 0%, var(--kb-card) 34%);
+      border: 2px solid var(--kb-blue);
+      box-shadow: 0 4px 16px rgba(22, 119, 255, 0.12);
+    }
+
+    .kb-day-col.drag-over,
+    .kb-weekend-sub.drag-over {
+      border: 2px dashed var(--kb-blue);
+      background: var(--kb-blue-soft);
+      box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.15);
+    }
+
+    .kb-weekend-merged-col {
+      background: rgba(148, 163, 184, 0.06);
+      border: 1px solid var(--kb-border);
+      border-radius: 12px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 440px;
+      min-width: 0;
+    }
+
+    .kb-weekend-sub {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px 5px;
+      border-radius: 9px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      min-height: 195px;
+      min-width: 0;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .kb-col-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--kb-border);
+    }
+
+    .kb-weekend-sub .kb-col-header {
+      flex-direction: row;
+      justify-content: space-between;
+      padding: 0 2px 6px;
+      gap: 4px;
+    }
+
+    .kb-col-weekday-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .kb-col-weekday { font-size: 11px; font-weight: 600; color: var(--kb-muted); white-space: nowrap; }
+
+    .kb-today-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--kb-blue);
+      color: #FFFFFF;
+    }
+
+    .kb-col-daynum {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--kb-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease, color 0.14s ease;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .kb-col-daynum:hover { background: var(--kb-border); }
+    .kb-day-col.is-today .kb-col-daynum,
+    .kb-weekend-sub.is-today .kb-col-daynum {
+      background: var(--kb-blue);
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(22, 119, 255, 0.35);
+    }
+
+    .kb-col-count {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      color: var(--kb-text-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .kb-col-cards {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 60px;
+      min-width: 0;
+    }
+
+    /* Compact Single-Line Board Card */
+    .kb-board-card {
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      border-left-width: 3.5px;
+      border-radius: 8px;
+      padding: 7px 7px 6px 8px;
+      box-shadow: var(--kb-shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: grab;
+      min-width: 0;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.14s ease, border-color 0.14s ease;
+      position: relative;
+    }
+    .kb-board-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
+      border-color: var(--kb-border-strong);
+    }
+    .kb-board-card.dragging { opacity: 0.42; transform: scale(0.97); }
+    .kb-board-card.is-done { opacity: 0.74; background: var(--kb-surface); }
+    .kb-board-card.is-overdue { border-color: rgba(239, 68, 68, 0.48); }
+    .kb-board-card.is-focus { background: linear-gradient(90deg, rgba(245, 158, 11, 0.06), var(--kb-card) 45%); }
+
+    .kb-board-card-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .kb-mini-checkbox {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1.6px solid var(--kb-border-strong);
+      background: var(--kb-card);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      padding: 0;
+      transition: all 0.14s ease;
+    }
+    .kb-mini-checkbox:hover { border-color: var(--kb-blue); }
+    .kb-mini-checkbox.checked { color: #FFFFFF; }
+
+    .kb-board-card-title {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--kb-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .kb-board-card.is-done .kb-board-card-title {
+      text-decoration: line-through;
+      color: var(--kb-muted);
+      font-weight: 500;
+    }
+
+    .kb-overdue-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #EF4444;
+      box-shadow: 0 0 0 2.5px rgba(239, 68, 68, 0.22);
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .kb-board-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding-left: 21px;
+      font-size: 11px;
+      min-width: 0;
+    }
+
+    .kb-board-time { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .kb-board-indicators { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .kb-doing-dot { width: 6px; height: 6px; border-radius: 50%; background: #F59E0B; display: inline-block; }
+    .kb-star-mini { color: var(--kb-amber); font-size: 11px; line-height: 1; }
+    .kb-repeat-mini { color: var(--kb-blue); font-size: 10.5px; line-height: 1; }
+
+    .kb-col-add-btn {
+      width: 100%;
+      border: 1px dashed transparent;
+      background: transparent;
+      color: var(--kb-faint);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.14s ease;
+    }
+    .kb-day-col:hover .kb-col-add-btn,
+    .kb-weekend-sub:hover .kb-col-add-btn,
+    .kb-col-add-btn:focus-visible { color: var(--kb-muted); border-color: var(--kb-border-strong); }
+    .kb-col-add-btn:hover { color: var(--kb-blue); border-color: var(--kb-blue); background: var(--kb-blue-soft); }
+
+    /* Floating Hover Popover for Full Card Details */
+    .kb-hover-popover {
+      position: fixed;
+      z-index: 1250;
+      pointer-events: none;
+      max-width: 300px;
+      min-width: 210px;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border-strong);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: var(--kb-shadow-float);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .kb-hover-popover.visible { opacity: 1; transform: translateY(0); }
+    .kb-hover-popover[hidden] { display: none; }
+    .kb-popover-title { font-size: 13px; font-weight: 700; color: var(--kb-text); line-height: 1.4; word-break: break-word; }
+    .kb-popover-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .kb-popover-hint { font-size: 11px; color: var(--kb-faint); padding-top: 3px; border-top: 1px solid var(--kb-border); }
+
+    /* ================= RIGHT SIDEBAR ================= */
+    .kb-sidebar { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+    .kb-sidebar[hidden] { display: none; }
+
+    .kb-side-card {
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      border-radius: 14px;
+      padding: 14px 15px;
+      box-shadow: var(--kb-shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .kb-side-card.drag-over { border-color: var(--kb-blue); background: var(--kb-blue-soft); }
+
+    .kb-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .kb-side-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--kb-text); margin: 0; white-space: nowrap; }
+    .kb-side-action-btn {
+      border: 1px solid var(--kb-border);
+      background: var(--kb-surface);
+      color: var(--kb-text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 7px;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .kb-side-action-btn:hover { border-color: var(--kb-blue); color: var(--kb-blue); background: var(--kb-blue-soft); }
+
+    .kb-overview-body { display: flex; align-items: center; gap: 15px; }
+    .kb-donut-wrap { position: relative; width: 68px; height: 68px; flex-shrink: 0; }
+    .kb-donut-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--kb-text);
+      font-variant-numeric: tabular-nums;
+    }
+    .kb-overview-stats { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+    .kb-stat-box { display: flex; flex-direction: column; gap: 2px; }
+    .kb-stat-label { font-size: 11px; color: var(--kb-muted); }
+    .kb-stat-value { font-size: 18px; font-weight: 700; color: var(--kb-text); font-variant-numeric: tabular-nums; }
+
+    .kb-goals-list { display: flex; flex-direction: column; gap: 10px; }
+    .kb-goal-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 6px 8px;
+      margin: -6px -8px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .kb-goal-item:hover { background: var(--kb-surface); }
+    .kb-goal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+    .kb-goal-name { font-weight: 600; color: var(--kb-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+    .kb-goal-pct { font-weight: 700; color: var(--kb-text); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .kb-goal-track { height: 6px; border-radius: 999px; background: var(--kb-border); overflow: hidden; }
+    .kb-goal-fill { height: 100%; border-radius: 999px; transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .kb-backlog-list { display: flex; flex-direction: column; gap: 7px; }
+    .kb-backlog-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      padding: 7px 9px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-left-width: 3px;
+      border-radius: 9px;
+      cursor: grab;
+      transition: background 0.14s ease, transform 0.12s ease;
+    }
+    .kb-backlog-item:hover { background: var(--kb-surface-hover); transform: translateY(-1px); }
+    .kb-backlog-item.dragging { opacity: 0.45; }
+    .kb-drag-grip { color: var(--kb-faint); font-size: 11px; letter-spacing: -1px; flex-shrink: 0; user-select: none; }
+    .kb-backlog-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--kb-text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .kb-backlog-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .kb-schedule-btn {
+      border: 1px solid var(--kb-border);
+      background: var(--kb-card);
+      color: var(--kb-blue);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      transition: all 0.12s ease;
+    }
+    .kb-schedule-btn:hover { background: var(--kb-blue); border-color: var(--kb-blue); color: #FFFFFF; }
+
+    .kb-stage-badge {
+      border: none;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      transition: filter 0.12s ease;
+    }
+    .kb-stage-badge:hover { filter: brightness(0.95); }
+    .stage-breakdown { background: #F1F5F9; color: #475569; }
+    .stage-attack { background: #FFEDD5; color: #C2410C; }
+    .stage-prepare { background: #FEF3C7; color: #B45309; }
+    .stage-idea { background: #E0F2FE; color: #0369A1; }
+
+    body.dark-mode .stage-breakdown { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
+    body.dark-mode .stage-attack { background: rgba(249, 115, 22, 0.22); color: #FDBA74; }
+    body.dark-mode .stage-prepare { background: rgba(245, 158, 11, 0.22); color: #FDE68A; }
+    body.dark-mode .stage-idea { background: rgba(56, 189, 248, 0.22); color: #7DD3FC; }
+
+    .kb-review-card {
+      width: 100%;
+      text-align: left;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      box-shadow: var(--kb-shadow-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: all 0.15s ease;
+    }
+    .kb-review-card:hover { border-color: var(--kb-blue); background: var(--kb-surface); transform: translateY(-1px); }
+    .kb-review-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .kb-review-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--kb-amber-soft);
+      color: var(--kb-amber);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .kb-review-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .kb-review-heading { font-size: 13.5px; font-weight: 700; color: var(--kb-text); }
+    .kb-review-snippet { font-size: 12px; color: var(--kb-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ================= MODALS ================= */
+    .kb-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--kb-modal-backdrop);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1300;
+    }
+    .kb-modal-backdrop[hidden] { display: none; }
+
+    .kb-modal {
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border);
+      border-radius: 16px;
+      box-shadow: var(--kb-shadow-float);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .kb-modal.wide { max-width: 630px; }
+
+    .kb-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--kb-border);
+      flex-wrap: wrap;
+    }
+    .kb-modal-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--kb-text); }
+
+    .kb-modal-close {
+      border: none;
+      background: var(--kb-surface);
+      color: var(--kb-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .kb-modal-close:hover { background: var(--kb-border); color: var(--kb-text); }
+
+    .kb-form-grid { display: flex; flex-direction: column; gap: 12px; }
+    .kb-field { display: flex; flex-direction: column; gap: 5px; }
+    .kb-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kb-label { font-size: 12px; font-weight: 600; color: var(--kb-text-secondary); }
+
+    .kb-input, .kb-select, .kb-textarea {
+      width: 100%;
+      border: 1px solid var(--kb-border-strong);
+      background: var(--kb-surface);
+      color: var(--kb-text);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .kb-input:focus, .kb-select:focus, .kb-textarea:focus {
+      border-color: var(--kb-blue);
+      box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.15);
+      background: var(--kb-card);
+    }
+    .kb-textarea { resize: vertical; min-height: 140px; line-height: 1.55; }
+
+    .kb-quick-days { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .kb-chip-btn {
+      border: 1px solid var(--kb-border);
+      background: var(--kb-surface);
+      color: var(--kb-text-secondary);
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .kb-chip-btn.active { background: var(--kb-blue); border-color: var(--kb-blue); color: #FFFFFF; }
+
+    .kb-modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--kb-border);
+      flex-wrap: wrap;
+    }
+    .kb-btn-group { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+    .kb-btn {
+      border: 1px solid var(--kb-border-strong);
+      background: var(--kb-card);
+      color: var(--kb-text);
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .kb-btn:hover { background: var(--kb-surface-hover); }
+    .kb-btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+    .kb-btn-primary { background: var(--kb-blue); border-color: var(--kb-blue); color: #FFFFFF; }
+    .kb-btn-primary:hover { background: var(--kb-blue-hover); }
+    .kb-btn-danger { border-color: rgba(239, 68, 68, 0.35); color: #DC2626; background: rgba(239, 68, 68, 0.06); }
+    .kb-btn-danger:hover { background: rgba(239, 68, 68, 0.14); }
+
+    .kb-color-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .kb-swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; padding: 0; transition: transform 0.12s ease; }
+    .kb-swatch.selected { transform: scale(1.15); box-shadow: 0 0 0 2px var(--kb-card), 0 0 0 4px var(--kb-text); }
+
+    .kb-cat-list { display: flex; flex-direction: column; gap: 7px; max-height: 210px; overflow-y: auto; }
+    .kb-cat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 9px;
+      font-size: 13px;
+    }
+
+    .kb-review-snapshot {
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 11px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .kb-snapshot-stats { display: flex; flex-wrap: wrap; gap: 12px; font-weight: 600; }
+
+    .kb-shortcut-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 9px 14px;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    /* Toast */
+    .kb-toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #111827;
+      color: #FFFFFF;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 1500;
+    }
+    body.dark-mode .kb-toast { background: #F1F5F9; color: #0F172A; }
+    .kb-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Responsive adjustments */
+    @media (max-width: 1320px) {
+      .kb-week-layout { grid-template-columns: minmax(0, 1fr) 288px; gap: 15px; }
+    }
+    @media (max-width: 1060px) {
+      .kb-week-layout { grid-template-columns: 1fr; }
+      .kb-sidebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      body.kb-body { padding: 8px; }
+      .kb-window { min-height: calc(100vh - 16px); border-radius: 12px; }
+      .kb-titlebar { grid-template-columns: 1fr; justify-items: center; padding: 10px 12px; }
+      .kb-traffic-lights { display: none; }
+      .kb-content { padding: 14px 12px 18px; }
+      .kb-today-card { padding: 16px 14px; }
+      .kb-field-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="kb-body">
+  <div class="kb-window" id="appWindow">
+    <!-- macOS Window Titlebar -->
+    <header class="kb-titlebar">
+      <div class="kb-traffic-lights" aria-hidden="true">
+        <span class="kb-dot kb-dot-close"></span>
+        <span class="kb-dot kb-dot-min"></span>
+        <span class="kb-dot kb-dot-max"></span>
+      </div>
+
+      <nav class="kb-segmented" role="tablist" aria-label="视图切换">
+        <button id="tabBtnToday" class="kb-seg-btn active" role="tab" aria-selected="true" type="button">今日打卡</button>
+        <button id="tabBtnWeek" class="kb-seg-btn" role="tab" aria-selected="false" type="button">本周看板</button>
+      </nav>
+
+      <div class="kb-titlebar-actions">
+        <button id="shortcutsBtn" class="kb-tool-btn" type="button" title="查看快捷键与智能输入语法 (?)">⌨️ 快捷键</button>
+        <button id="themeToggleBtn" class="kb-tool-btn" type="button" title="切换浅色/深色主题">🌙 深色</button>
+        <button id="exportBtn" class="kb-tool-btn" type="button" title="导出 JSON 数据备份">导出</button>
+        <button id="importBtn" class="kb-tool-btn" type="button" title="导入 JSON 数据备份">导入</button>
+        <input id="importFileInput" type="file" accept="application/json" hidden />
+        <button id="resetBtn" class="kb-tool-btn" type="button" title="重置为示例数据">重置</button>
+      </div>
+    </header>
+
+    <!-- Main View Mount -->
+    <main class="kb-content" id="mainContent"></main>
+  </div>
+
+  <!-- Floating Board Card Hover Popover -->
+  <div id="cardHoverPopover" class="kb-hover-popover" hidden></div>
+
+  <!-- Task Create/Edit Modal -->
+  <div id="taskModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="taskModalTitle" class="kb-modal-title">添加任务</h2>
+        <button id="taskModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <form id="taskForm" class="kb-form-grid">
+        <input id="taskIdInput" type="hidden" />
+        <div class="kb-field">
+          <label class="kb-label" for="taskTitleInput">任务名称 *（支持如 #AI 14:00 模型测试 快捷解析）</label>
+          <input id="taskTitleInput" class="kb-input" type="text" required placeholder="例如：#AI 14:00 模型测试 或 跨境电商选品与店铺上新" maxlength="120" />
+          <div id="taskModalParseHint" class="kb-parse-preview" hidden></div>
+        </div>
+        <div class="kb-field-row">
+          <div class="kb-field">
+            <label class="kb-label" for="taskCategorySelect">所属分类</label>
+            <select id="taskCategorySelect" class="kb-select"></select>
+          </div>
+          <div class="kb-field">
+            <label class="kb-label" for="taskGoalSelect">关联核心任务 (Key Focus)</label>
+            <select id="taskGoalSelect" class="kb-select"></select>
+          </div>
+        </div>
+        <div class="kb-field">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label class="kb-label" for="taskDateInput">排期日期（留空 = 放入灵感池）</label>
+            <button id="taskBacklogToggleBtn" class="kb-chip-btn" type="button">放入灵感池</button>
+          </div>
+          <input id="taskDateInput" class="kb-input" type="date" />
+          <div id="taskQuickDays" class="kb-quick-days"></div>
+        </div>
+        <div class="kb-field-row" id="taskScheduleDetailsRow">
+          <div class="kb-field">
+            <label class="kb-label" for="taskTimeInput">时间</label>
+            <input id="taskTimeInput" class="kb-input" type="time" />
+          </div>
+          <div class="kb-field">
+            <label class="kb-label" for="taskStatusSelect">当前状态</label>
+            <select id="taskStatusSelect" class="kb-select">
+              <option value="todo">待办 (todo)</option>
+              <option value="doing">进行中 (doing)</option>
+              <option value="done">已完成 (done)</option>
+            </select>
+          </div>
+        </div>
+        <div class="kb-field-row" id="taskRecurrenceRow">
+          <div class="kb-field">
+            <label class="kb-label" for="taskRecurrenceSelect">重复周期（周期打卡）</label>
+            <select id="taskRecurrenceSelect" class="kb-select">
+              <option value="none">不重复（单次任务）</option>
+              <option value="daily">每天自动生成 (每日打卡)</option>
+              <option value="weekdays">每个工作日 (周一至周五)</option>
+              <option value="weekends">每周末 (周六至周日)</option>
+              <option value="custom">自定义星期</option>
+            </select>
+          </div>
+          <div class="kb-field" id="taskStageField" style="display:none;">
+            <label class="kb-label" for="taskStageSelect">灵感池推进阶段</label>
+            <select id="taskStageSelect" class="kb-select">
+              <option value="idea">灵感 (idea)</option>
+              <option value="breakdown">待拆解 (breakdown)</option>
+              <option value="prepare">筹备中 (prepare)</option>
+              <option value="attack">攻坚中 (attack)</option>
+            </select>
+          </div>
+        </div>
+        <div id="taskCustomWeekdays" class="kb-quick-days" hidden></div>
+        <div class="kb-field">
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0;">
+            <input id="taskPinnedInput" type="checkbox" style="width:16px;height:16px;accent-color:var(--kb-amber);" />
+            <span class="kb-label">⭐ 设为当日重点（在当日列表中置顶优先显示；每天固定出现请设置上方「重复周期」）</span>
+          </label>
+        </div>
+        <div class="kb-modal-foot">
+          <button id="taskDeleteBtn" class="kb-btn kb-btn-danger" type="button" hidden>删除任务</button>
+          <div class="kb-btn-group">
+            <button id="taskCancelBtn" class="kb-btn" type="button">取消</button>
+            <button id="taskSaveBtn" class="kb-btn kb-btn-primary" type="submit">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Recurring Habits Manager Modal -->
+  <div id="recurringModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal wide" role="dialog" aria-modal="true" aria-labelledby="recurringModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="recurringModalTitle" class="kb-modal-title">🔁 周期打卡规则管理</h2>
+        <button id="recurringModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="kb-form-grid">
+        <div style="font-size:12.5px;color:var(--kb-muted);">
+          开启的周期规则会在进入对应日期或周看板时自动生成打卡任务（例如每日「阅读30分钟」），并统计当周完成次数。
+        </div>
+        <div id="recurringListContainer" class="kb-cat-list" style="max-height:240px;"></div>
+        <form id="recurringAddForm" class="kb-form-grid" style="padding-top:12px;border-top:1px solid var(--kb-border);">
+          <div class="kb-field-row">
+            <div class="kb-field">
+              <label class="kb-label" for="newRuleTitleInput">新增周期任务名称 *</label>
+              <input id="newRuleTitleInput" class="kb-input" type="text" required placeholder="例如：每日英语听力20分钟" maxlength="80" />
+            </div>
+            <div class="kb-field">
+              <label class="kb-label" for="newRuleCategorySelect">分类</label>
+              <select id="newRuleCategorySelect" class="kb-select"></select>
+            </div>
+          </div>
+          <div class="kb-field-row">
+            <div class="kb-field">
+              <label class="kb-label" for="newRuleFreqSelect">频率</label>
+              <select id="newRuleFreqSelect" class="kb-select">
+                <option value="daily">每天 (周一至周日)</option>
+                <option value="weekdays">工作日 (周一至周五)</option>
+                <option value="weekends">周末 (周六至周日)</option>
+              </select>
+            </div>
+            <div class="kb-field">
+              <label class="kb-label" for="newRuleTimeInput">打卡时间</label>
+              <input id="newRuleTimeInput" class="kb-input" type="time" value="21:00" />
+            </div>
+          </div>
+          <div class="kb-modal-foot" style="border-top:none;padding-top:4px;">
+            <div class="kb-btn-group">
+              <button id="recurringDoneBtn" class="kb-btn" type="button">关闭</button>
+              <button id="recurringCreateBtn" class="kb-btn kb-btn-primary" type="submit">+ 添加周期规则</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Schedule Popover Modal (for Backlog 1-click scheduling) -->
+  <div id="scheduleModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle" style="max-width:380px;">
+      <div class="kb-modal-head">
+        <h2 id="scheduleModalTitle" class="kb-modal-title">快速排期到本周</h2>
+        <button id="scheduleModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="kb-form-grid">
+        <div id="scheduleTaskPreview" style="font-size:13px;font-weight:600;color:var(--kb-text);"></div>
+        <div class="kb-field">
+          <span class="kb-label">选择日期（自动移出灵感池并加入周看板）：</span>
+          <div id="scheduleDayButtons" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Manager Modal -->
+  <div id="categoryModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="categoryModalTitle" class="kb-modal-title">管理与自定义分类</h2>
+        <button id="categoryModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="kb-form-grid">
+        <div id="categoryListContainer" class="kb-cat-list"></div>
+        <form id="categoryAddForm" class="kb-form-grid" style="padding-top:10px;border-top:1px solid var(--kb-border);">
+          <div class="kb-field">
+            <label class="kb-label" for="newCategoryNameInput">新增分类名称</label>
+            <input id="newCategoryNameInput" class="kb-input" type="text" required placeholder="例如：健康运动 / 副业探索" maxlength="20" />
+          </div>
+          <div class="kb-field">
+            <span class="kb-label">选择标签颜色</span>
+            <div id="categoryColorSwatches" class="kb-color-swatches"></div>
+          </div>
+          <div class="kb-modal-foot" style="border-top:none;padding-top:4px;">
+            <div class="kb-btn-group">
+              <button id="categoryDoneBtn" class="kb-btn" type="button">完成</button>
+              <button id="categoryCreateBtn" class="kb-btn kb-btn-primary" type="submit">+ 添加分类</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Key Focus Goal Modal -->
+  <div id="goalModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="goalModalTitle" class="kb-modal-title">编辑本周核心任务 (Key Focus)</h2>
+        <button id="goalModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <form id="goalForm" class="kb-form-grid">
+        <input id="goalIdInput" type="hidden" />
+        <div class="kb-field">
+          <label class="kb-label" for="goalTitleInput">核心目标名称 *</label>
+          <input id="goalTitleInput" class="kb-input" type="text" required placeholder="例如：跨境电商选品与店铺上新" maxlength="60" />
+        </div>
+        <div class="kb-field-row">
+          <div class="kb-field">
+            <label class="kb-label" for="goalCategorySelect">关联分类</label>
+            <select id="goalCategorySelect" class="kb-select"></select>
+          </div>
+          <div class="kb-field">
+            <label class="kb-label" for="goalWeekDisplay">所属周次</label>
+            <input id="goalWeekDisplay" class="kb-input" type="text" readonly />
+          </div>
+        </div>
+        <div id="goalLinkedPreview" class="kb-review-snapshot" hidden></div>
+        <div class="kb-modal-foot">
+          <button id="goalDeleteBtn" class="kb-btn kb-btn-danger" type="button" hidden>删除目标</button>
+          <div class="kb-btn-group">
+            <button id="goalCancelBtn" class="kb-btn" type="button">取消</button>
+            <button id="goalSaveBtn" class="kb-btn kb-btn-primary" type="submit">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Weekly Review Modal (with history week switcher) -->
+  <div id="reviewModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal wide" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="reviewModalTitle" class="kb-modal-title">每周复盘总结</h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="kb-nav-group" role="group" aria-label="复盘周次切换">
+            <button id="reviewPrevWeekBtn" class="kb-nav-btn" type="button">◀ 上周</button>
+            <button id="reviewCurrWeekBtn" class="kb-nav-btn" type="button">回到本周</button>
+            <button id="reviewNextWeekBtn" class="kb-nav-btn" type="button">下周 ▶</button>
+          </div>
+          <button id="reviewModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+        </div>
+      </div>
+      <form id="reviewForm" class="kb-form-grid">
+        <div id="reviewSnapshot" class="kb-review-snapshot"></div>
+        <div class="kb-field">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <label class="kb-label" for="reviewContentInput">本周收获、卡点与下周计划</label>
+            <button id="insertReviewTemplateBtn" class="kb-chip-btn" type="button">✨ 一键带入本周统计模板</button>
+          </div>
+          <textarea id="reviewContentInput" class="kb-textarea" placeholder="记录本周完成情况、核心项目复盘、未完成原因及下周优先级..."></textarea>
+        </div>
+        <div class="kb-modal-foot">
+          <span id="reviewSavedMeta" style="font-size:11.5px;color:var(--kb-muted);"></span>
+          <div class="kb-btn-group">
+            <button id="reviewCancelBtn" class="kb-btn" type="button">关闭</button>
+            <button id="reviewSaveBtn" class="kb-btn kb-btn-primary" type="submit">保存复盘</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts & Smart Input Help Modal -->
+  <div id="shortcutsModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="shortcutsModalTitle" class="kb-modal-title">⌨️ 快捷键与智能快速输入</h2>
+        <button id="shortcutsModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="kb-form-grid">
+        <div class="kb-shortcut-grid">
+          <span class="kb-kbd">N</span><span>聚焦顶部快速输入框（新建任务）</span>
+          <span class="kb-kbd">Shift + N</span><span>打开完整任务新建弹窗</span>
+          <span class="kb-kbd">1 / 2</span><span>切换「今日打卡」 / 「本周看板」</span>
+          <span class="kb-kbd">[ / ]</span><span>前一天 / 后一天（Tab 1）或 上一周 / 下一周（Tab 2）</span>
+          <span class="kb-kbd">T</span><span>回到今天 / 回到本周</span>
+          <span class="kb-kbd">B</span><span>收起 / 展开本周看板右侧边栏</span>
+          <span class="kb-kbd">W</span><span>切换周末合并 / 缩窄分列视图</span>
+          <span class="kb-kbd">R</span><span>打开当前周的「每周复盘总结」</span>
+          <span class="kb-kbd">Esc</span><span>关闭弹窗</span>
+        </div>
+        <div class="kb-review-snapshot">
+          <div style="font-weight:700;">⚡ 智能快速输入语法示例：</div>
+          <div><code>#AI 14:00 模型测试</code> → 分类：AI项目，时间：14:00，标题：模型测试</div>
+          <div><code>#电商 周三 09:30 上新 !重点</code> → 周三 09:30 + 设为当日重点</div>
+          <div><code>#个人 每天 21:00 阅读30分钟</code> → 创建每日周期打卡规则</div>
+          <div><code>#灵感 研究Agent工作流</code> → 直接放入「待攻坚与灵感池」</div>
+        </div>
+      </div>
+      <div class="kb-modal-foot">
+        <div class="kb-btn-group">
+          <button id="shortcutsModalDone" class="kb-btn kb-btn-primary" type="button">知道了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastEl" class="kb-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'task_kanban_state_v2';
+      const THEME_KEY = 'task_kanban_theme_v1';
+      const DEFAULT_TODAY = '2026-12-14'; // Matches anchor today (Mon, 2026-W51)
+
+      const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      const WEEKDAYS_MON_FIRST = [
+        { zh: '周一', en: 'Mon', num: 1 },
+        { zh: '周二', en: 'Tue', num: 2 },
+        { zh: '周三', en: 'Wed', num: 3 },
+        { zh: '周四', en: 'Thu', num: 4 },
+        { zh: '周五', en: 'Fri', num: 5 },
+        { zh: '周六', en: 'Sat', num: 6 },
+        { zh: '周日', en: 'Sun', num: 7 }
+      ];
+
+      const STAGES = [
+        { key: 'idea', label: '灵感', cls: 'stage-idea' },
+        { key: 'breakdown', label: '待拆解', cls: 'stage-breakdown' },
+        { key: 'prepare', label: '筹备中', cls: 'stage-prepare' },
+        { key: 'attack', label: '攻坚中', cls: 'stage-attack' }
+      ];
+
+      const FREQ_LABELS = {
+        daily: '每日',
+        weekdays: '工作日',
+        weekends: '周末',
+        custom: '每周'
+      };
+
+      const SWATCH_COLORS = [
+        '#1677FF', '#8B5CF6', '#F59E0B', '#10B981',
+        '#EC4899', '#06B6D4', '#EF4444', '#6366F1'
+      ];
+
+      // ---------------- Date & ISO-8601 Week Utilities (Timezone-Safe UTC Math) ----------------
+      function parseYMD(ymd) {
+        const [y, m, d] = ymd.split('-').map(Number);
+        return { y, m, d };
+      }
+
+      function formatYMDFromUTC(utcDate) {
+        const y = utcDate.getUTCFullYear();
+        const m = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(utcDate.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getLocalTodayYMD() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function addDaysYMD(ymd, deltaDays) {
+        const { y, m, d } = parseYMD(ymd);
+        const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+        return formatYMDFromUTC(dt);
+      }
+
+      function getISOWeekInfo(ymd) {
+        const { y, m, d } = parseYMD(ymd);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        const dayNum = dt.getUTCDay() || 7; // 1 (Mon) .. 7 (Sun)
+        dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+        const isoYear = dt.getUTCFullYear();
+        const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+        const weekNo = Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+        const weekId = `${isoYear}-W${String(weekNo).padStart(2, '0')}`;
+        return { isoYear, weekNo, weekId, weekday: dayNum };
+      }
+
+      function getWeekDates(weekId) {
+        const match = /^(\d{4})-W(\d{2})$/.exec(weekId);
+        if (!match) return getWeekDates('2026-W51');
+        const isoYear = Number(match[1]);
+        const weekNo = Number(match[2]);
+        const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+        const jan4Day = jan4.getUTCDay() || 7;
+        const week1Monday = new Date(Date.UTC(isoYear, 0, 4 - (jan4Day - 1)));
+        const monday = new Date(week1Monday.getTime());
+        monday.setUTCDate(week1Monday.getUTCDate() + (weekNo - 1) * 7);
+        const days = [];
+        for (let i = 0; i < 7; i++) {
+          const cur = new Date(monday.getTime());
+          cur.setUTCDate(monday.getUTCDate() + i);
+          days.push(formatYMDFromUTC(cur));
+        }
+        return days;
+      }
+
+      function shiftWeekId(weekId, deltaWeeks) {
+        const dates = getWeekDates(weekId);
+        const shiftedMonday = addDaysYMD(dates[0], deltaWeeks * 7);
+        return getISOWeekInfo(shiftedMonday).weekId;
+      }
+
+      function formatMonthDayDot(ymd) {
+        const { m, d } = parseYMD(ymd);
+        return `${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')}`;
+      }
+
+      function formatDayHeaderZH(ymd) {
+        const { y, m, d } = parseYMD(ymd);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        const weekdayZh = WEEKDAYS_ZH[dt.getUTCDay()];
+        const { weekNo } = getISOWeekInfo(ymd);
+        return { zhDate: `${m}月${d}日`, weekdayZh, weekNo, dayNum: d };
+      }
+
+      function parseWeekLabel(weekId) {
+        const dates = getWeekDates(weekId);
+        const match = /^(\d{4})-W(\d{2})$/.exec(weekId);
+        const year = match ? match[1] : '2026';
+        const weekNo = match ? Number(match[2]) : 51;
+        return {
+          year,
+          weekNo,
+          rangeLabel: `${formatMonthDayDot(dates[0])} - ${formatMonthDayDot(dates[6])}`,
+          dates
+        };
+      }
+
+      // ---------------- Seed Data (Single Source of Truth) ----------------
+      function createSeedState() {
+        return {
+          categories: [
+            { id: 'cat-ecom', name: '跨境电商', color: '#1677FF', order: 1, builtin: true },
+            { id: 'cat-ai', name: 'AI项目', color: '#8B5CF6', order: 2, builtin: true },
+            { id: 'cat-research', name: '行业研究', color: '#F59E0B', order: 3, builtin: true },
+            { id: 'cat-growth', name: '个人提升', color: '#10B981', order: 4, builtin: true }
+          ],
+          recurringRules: [
+            {
+              id: 'rule-daily-read',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              time: '21:00',
+              frequency: 'daily',
+              weekdays: [1, 2, 3, 4, 5, 6, 7],
+              startDate: '2026-12-14',
+              active: true,
+              skipDates: []
+            }
+          ],
+          goals: [
+            // Current week 2026-W51
+            { id: 'goal-1', title: '跨境电商选品与店铺上新', weekId: '2026-W51', categoryId: 'cat-ecom', order: 1 },
+            { id: 'goal-2', title: 'AI项目核心模型测试', weekId: '2026-W51', categoryId: 'cat-ai', order: 2 },
+            { id: 'goal-3', title: '行业研究：竞品研报梳理', weekId: '2026-W51', categoryId: 'cat-research', order: 3 },
+            // Historical week 2026-W50
+            { id: 'goal-w50-1', title: '双十二大促收官与复盘', weekId: '2026-W50', categoryId: 'cat-ecom', order: 1 }
+          ],
+          tasks: [
+            // ---------- Historical Week 2026-W50 (2026-12-07 .. 2026-12-13) ----------
+            {
+              id: 't-w50-1',
+              title: '跨境电商：双十二活动主图上线',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-w50-1',
+              date: '2026-12-08',
+              time: '10:00',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-08T11:30:00Z',
+              order: 1
+            },
+            {
+              id: 't-w50-2',
+              title: 'AI项目：多模型基准评测脚本运行',
+              categoryId: 'cat-ai',
+              goalId: '',
+              date: '2026-12-09',
+              time: '14:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-09T16:10:00Z',
+              order: 1
+            },
+            {
+              id: 't-w50-3',
+              title: '跨境电商：客服高频话术更新',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-w50-1',
+              date: '2026-12-10',
+              time: '09:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-10T10:40:00Z',
+              order: 1
+            },
+            {
+              id: 't-w50-4',
+              title: '行业研究：北美黑五复盘数据整理',
+              categoryId: 'cat-research',
+              goalId: '',
+              date: '2026-12-11',
+              time: '16:00',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-11T17:45:00Z',
+              order: 1
+            },
+            {
+              id: 't-w50-5',
+              title: '跨境电商：双十二订单峰值监控与补货',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-w50-1',
+              date: '2026-12-12',
+              time: '11:00',
+              status: 'done',
+              pinned: true,
+              doneAt: '2026-12-12T15:00:00Z',
+              order: 1
+            },
+            {
+              id: 't-w50-6',
+              title: '个人提升：周复盘与下周计划制定',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-12',
+              time: '20:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-12T21:15:00Z',
+              order: 2
+            },
+            // 2 unfinished past tasks on Sunday 2026-12-13 (triggers rollover banner & red overdue dots)
+            {
+              id: 't-w50-over-1',
+              title: '跨境电商：双十二返场广告ROI异常复核',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-w50-1',
+              date: '2026-12-13',
+              time: '16:00',
+              status: 'doing',
+              pinned: false,
+              order: 1
+            },
+            {
+              id: 't-w50-over-2',
+              title: 'AI项目：评测数据集清洗脚本补齐',
+              categoryId: 'cat-ai',
+              goalId: '',
+              date: '2026-12-13',
+              time: '19:30',
+              status: 'todo',
+              pinned: false,
+              order: 2
+            },
+
+            // ---------- Current Week 2026-W51 (2026-12-14 .. 2026-12-20) ----------
+            // Monday 2026-12-14 (4 tasks: 2 done, 1 doing, 1 todo => 2/4)
+            {
+              id: 't-mon-1',
+              title: '跨境电商选品与店铺上新',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-1',
+              date: '2026-12-14',
+              time: '09:30',
+              status: 'done',
+              pinned: true,
+              doneAt: '2026-12-14T10:15:00Z',
+              order: 1
+            },
+            {
+              id: 't-mon-2',
+              title: 'AI项目核心模型测试',
+              categoryId: 'cat-ai',
+              goalId: 'goal-2',
+              date: '2026-12-14',
+              time: '14:00',
+              status: 'done',
+              pinned: true,
+              doneAt: '2026-12-14T15:10:00Z',
+              order: 2
+            },
+            {
+              id: 't-mon-3',
+              title: '行业研究：竞品研报梳理',
+              categoryId: 'cat-research',
+              goalId: 'goal-3',
+              date: '2026-12-14',
+              time: '16:30',
+              status: 'doing',
+              pinned: true,
+              order: 3
+            },
+            {
+              id: 't-mon-4',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-14',
+              time: '21:00',
+              status: 'todo',
+              pinned: false,
+              ruleId: 'rule-daily-read',
+              order: 4
+            },
+
+            // Tuesday 2026-12-15 (3 done => 3/3)
+            {
+              id: 't-tue-1',
+              title: '跨境电商：欧洲站SKU上架与主图优化',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-1',
+              date: '2026-12-15',
+              time: '09:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-15T11:00:00Z',
+              order: 1
+            },
+            {
+              id: 't-tue-2',
+              title: 'AI项目：推理延迟压测与日志采样',
+              categoryId: 'cat-ai',
+              goalId: 'goal-2',
+              date: '2026-12-15',
+              time: '14:00',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-15T16:20:00Z',
+              order: 2
+            },
+            {
+              id: 't-tue-3',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-15',
+              time: '21:00',
+              status: 'done',
+              pinned: false,
+              ruleId: 'rule-daily-read',
+              doneAt: '2026-12-15T21:50:00Z',
+              order: 3
+            },
+
+            // Wednesday 2026-12-16 (3 done => 3/3)
+            {
+              id: 't-wed-1',
+              title: '跨境电商：爆款关键词广告投放调优',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-1',
+              date: '2026-12-16',
+              time: '09:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-16T11:30:00Z',
+              order: 1
+            },
+            {
+              id: 't-wed-2',
+              title: 'AI项目：Prompt 评测集回归验证',
+              categoryId: 'cat-ai',
+              goalId: 'goal-2',
+              date: '2026-12-16',
+              time: '14:00',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-16T16:00:00Z',
+              order: 2
+            },
+            {
+              id: 't-wed-3',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-16',
+              time: '21:00',
+              status: 'done',
+              pinned: false,
+              ruleId: 'rule-daily-read',
+              doneAt: '2026-12-16T21:35:00Z',
+              order: 3
+            },
+
+            // Thursday 2026-12-17 (3 done => 3/3)
+            {
+              id: 't-thu-1',
+              title: '跨境电商：海外仓备货清单核对',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-1',
+              date: '2026-12-17',
+              time: '09:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-17T10:45:00Z',
+              order: 1
+            },
+            {
+              id: 't-thu-2',
+              title: '行业研究：头部卖家定价策略拆解',
+              categoryId: 'cat-research',
+              goalId: 'goal-3',
+              date: '2026-12-17',
+              time: '16:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-17T17:45:00Z',
+              order: 2
+            },
+            {
+              id: 't-thu-3',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-17',
+              time: '21:00',
+              status: 'done',
+              pinned: false,
+              ruleId: 'rule-daily-read',
+              doneAt: '2026-12-17T21:40:00Z',
+              order: 3
+            },
+
+            // Friday 2026-12-18 (3 done => 3/3)
+            {
+              id: 't-fri-1',
+              title: '跨境电商：新品详情页卖点文案定稿',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-1',
+              date: '2026-12-18',
+              time: '09:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-18T11:20:00Z',
+              order: 1
+            },
+            {
+              id: 't-fri-2',
+              title: '行业研究：Q4品类增速与转化率统计',
+              categoryId: 'cat-research',
+              goalId: 'goal-3',
+              date: '2026-12-18',
+              time: '16:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-18T18:00:00Z',
+              order: 2
+            },
+            {
+              id: 't-fri-3',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-18',
+              time: '21:00',
+              status: 'done',
+              pinned: false,
+              ruleId: 'rule-daily-read',
+              doneAt: '2026-12-18T21:35:00Z',
+              order: 3
+            },
+
+            // Saturday 2026-12-19 (2 done, 1 doing => 2/3)
+            {
+              id: 't-sat-1',
+              title: 'AI项目：模型微调参数对比与归档',
+              categoryId: 'cat-ai',
+              goalId: 'goal-2',
+              date: '2026-12-19',
+              time: '10:30',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-19T12:00:00Z',
+              order: 1
+            },
+            {
+              id: 't-sat-2',
+              title: 'AI项目：多模态边界用例排查',
+              categoryId: 'cat-ai',
+              goalId: 'goal-2',
+              date: '2026-12-19',
+              time: '15:00',
+              status: 'doing',
+              pinned: false,
+              order: 2
+            },
+            {
+              id: 't-sat-3',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-19',
+              time: '21:00',
+              status: 'done',
+              pinned: false,
+              ruleId: 'rule-daily-read',
+              doneAt: '2026-12-19T21:45:00Z',
+              order: 3
+            },
+
+            // Sunday 2026-12-20 (2 done, 1 todo => 2/3)
+            {
+              id: 't-sun-1',
+              title: '行业研究：竞品独立站案例复盘',
+              categoryId: 'cat-research',
+              goalId: '',
+              date: '2026-12-20',
+              time: '11:00',
+              status: 'done',
+              pinned: false,
+              doneAt: '2026-12-20T12:15:00Z',
+              order: 1
+            },
+            {
+              id: 't-sun-2',
+              title: '跨境电商：下周测品池预算分配',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-1',
+              date: '2026-12-20',
+              time: '16:00',
+              status: 'todo',
+              pinned: false,
+              order: 2
+            },
+            {
+              id: 't-sun-3',
+              title: '个人提升：阅读30分钟',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '2026-12-20',
+              time: '21:00',
+              status: 'done',
+              pinned: false,
+              ruleId: 'rule-daily-read',
+              doneAt: '2026-12-20T21:30:00Z',
+              order: 3
+            },
+
+            // ---------- Backlog / 灵感池 (date empty) ----------
+            {
+              id: 't-bl-1',
+              title: '跨境电商选品：春季新品供应链核价',
+              categoryId: 'cat-ecom',
+              goalId: 'goal-1',
+              date: '',
+              time: '',
+              status: 'todo',
+              stage: 'breakdown',
+              pinned: false,
+              order: 1
+            },
+            {
+              id: 't-bl-2',
+              title: '行业研究：竞品研报深度对比矩阵',
+              categoryId: 'cat-research',
+              goalId: 'goal-3',
+              date: '',
+              time: '',
+              status: 'todo',
+              stage: 'attack',
+              pinned: false,
+              order: 2
+            },
+            {
+              id: 't-bl-3',
+              title: '个人提升：年度阅读书单与笔记归档',
+              categoryId: 'cat-growth',
+              goalId: '',
+              date: '',
+              time: '',
+              status: 'todo',
+              stage: 'prepare',
+              pinned: false,
+              order: 3
+            },
+            {
+              id: 't-bl-4',
+              title: '灵感记录：本周收获与自动化工作流构想',
+              categoryId: 'cat-ai',
+              goalId: '',
+              date: '',
+              time: '',
+              status: 'todo',
+              stage: 'idea',
+              pinned: false,
+              order: 4
+            }
+          ],
+          weeklyReviews: {
+            '2026-W50': {
+              weekId: '2026-W50',
+              content: '# 2026年第50周复盘 (12.07 - 12.13)\n\n## 本周收获\n- 双十二大促期间主推品转化率提升明显，客服高频话术沉淀完成。\n\n## 待跟进事项\n- 周日遗留的返场广告ROI异常复核与数据集清洗脚本需顺延至周一优先处理。',
+              createdAt: '2026-12-13T21:00:00Z',
+              updatedAt: '2026-12-13T21:00:00Z'
+            }
+          }
+        };
+      }
+
+      // ---------------- Store & Persistence (Sandbox-Safe) ----------------
+      function safeStorageGet(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      }
+
+      function safeStorageSet(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = safeStorageGet(STORAGE_KEY);
+          if (!raw) return createSeedState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.categories) || !Array.isArray(parsed.tasks)) {
+            return createSeedState();
+          }
+          return {
+            categories: parsed.categories,
+            goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+            tasks: parsed.tasks,
+            recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
+            weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {}
+          };
+        } catch {
+          return createSeedState();
+        }
+      }
+
+      let state = loadState();
+      const currentWeekId = getISOWeekInfo(DEFAULT_TODAY).weekId;
+      const ui = {
+        activeTab: 'today',
+        selectedDate: DEFAULT_TODAY,
+        activeWeekId: currentWeekId,
+        activeCategoryId: 'all',
+        sidebarCollapsed: false,
+        weekendMerged: true,
+        rolloverBannerDismissed: false,
+        rolloverExpanded: false,
+        dragTaskId: null,
+        reviewWeekId: currentWeekId
+      };
+
+      function persistState() {
+        safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function generateId(prefix) {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      // ---------------- Recurring Rules Materialization (Idempotent) ----------------
+      function ruleMatchesDate(rule, ymd) {
+        if (!rule.active) return false;
+        if (rule.startDate && ymd < rule.startDate) return false;
+        if (Array.isArray(rule.skipDates) && rule.skipDates.includes(ymd)) return false;
+        const weekday = getISOWeekInfo(ymd).weekday; // 1 (Mon) .. 7 (Sun)
+        switch (rule.frequency) {
+          case 'daily': return true;
+          case 'weekdays': return weekday >= 1 && weekday <= 5;
+          case 'weekends': return weekday === 6 || weekday === 7;
+          case 'custom': return Array.isArray(rule.weekdays) && rule.weekdays.includes(weekday);
+          default: return false;
+        }
+      }
+
+      function ensureRecurringTasksForDates(dates) {
+        if (!Array.isArray(state.recurringRules) || !state.recurringRules.length) return;
+        let changed = false;
+        for (const rule of state.recurringRules) {
+          if (!rule.active) continue;
+          for (const ymd of dates) {
+            if (!ruleMatchesDate(rule, ymd)) continue;
+            const exists = state.tasks.some(t => t.ruleId === rule.id && t.date === ymd);
+            if (!exists) {
+              const dayTasks = state.tasks.filter(t => t.date === ymd);
+              const maxOrder = dayTasks.reduce((m, t) => Math.max(m, t.order || 0), 0);
+              state.tasks.push({
+                id: generateId('t-rec'),
+                title: rule.title,
+                categoryId: rule.categoryId,
+                goalId: rule.goalId || '',
+                date: ymd,
+                time: rule.time || '',
+                status: 'todo',
+                pinned: false,
+                ruleId: rule.id,
+                order: maxOrder + 1
+              });
+              changed = true;
+            }
+          }
+        }
+        if (changed) persistState();
+      }
+
+      function getRuleForTask(task) {
+        if (!task || !task.ruleId) return null;
+        return state.recurringRules.find(r => r.id === task.ruleId) || null;
+      }
+
+      // ---------------- Smart Quick Input Parser ----------------
+      function parseSmartTaskInput(raw, fallbackDate) {
+        let text = String(raw || '').trim();
+        let categoryId = ui.activeCategoryId !== 'all' ? ui.activeCategoryId : (state.categories[0]?.id || 'cat-ecom');
+        let matchedCatName = null;
+        let date = fallbackDate;
+        let hasDateToken = false;
+        let toBacklog = false;
+        let time = '';
+        let pinned = false;
+        let frequency = 'none';
+
+        const aliasMap = {
+          'ai': 'cat-ai',
+          'ai项目': 'cat-ai',
+          '跨境': 'cat-ecom',
+          '电商': 'cat-ecom',
+          '跨境电商': 'cat-ecom',
+          '行业': 'cat-research',
+          '研究': 'cat-research',
+          '行业研究': 'cat-research',
+          '研报': 'cat-research',
+          '个人': 'cat-growth',
+          '提升': 'cat-growth',
+          '个人提升': 'cat-growth',
+          '阅读': 'cat-growth'
+        };
+
+        // 1. Parse #tags
+        text = text.replace(/#([^\s#]+)/g, (full, tag) => {
+          const lower = tag.toLowerCase();
+          if (lower === '灵感' || lower === '灵感池' || lower === 'backlog') {
+            toBacklog = true;
+            date = '';
+            return ' ';
+          }
+          if (lower === '每日' || lower === '每天') {
+            frequency = 'daily';
+            return ' ';
+          }
+          if (lower === '工作日') {
+            frequency = 'weekdays';
+            return ' ';
+          }
+          if (lower === '周末' || lower === '每周末') {
+            frequency = 'weekends';
+            return ' ';
+          }
+          if (aliasMap[lower] && state.categories.some(c => c.id === aliasMap[lower])) {
+            categoryId = aliasMap[lower];
+            matchedCatName = getCategory(categoryId).name;
+            return ' ';
+          }
+          const foundCat = state.categories.find(c => c.name.toLowerCase().includes(lower) || lower.includes(c.name.toLowerCase()));
+          if (foundCat) {
+            categoryId = foundCat.id;
+            matchedCatName = foundCat.name;
+            return ' ';
+          }
+          return full;
+        });
+
+        // 2. Parse focus markers (!重点 / *重点 / !置顶)
+        text = text.replace(/(?:^|\s)[!！*](?:重点|置顶)(?=\s|$)/g, () => {
+          pinned = true;
+          return ' ';
+        });
+
+        // 3. Parse recurrence keywords
+        text = text.replace(/(?:^|\s)(每天|每日)(?=\s|$)/g, () => {
+          frequency = 'daily';
+          return ' ';
+        });
+        text = text.replace(/(?:^|\s)(每个工作日|工作日)(?=\s|$)/g, () => {
+          frequency = 'weekdays';
+          return ' ';
+        });
+        text = text.replace(/(?:^|\s)(每周末)(?=\s|$)/g, () => {
+          frequency = 'weekends';
+          return ' ';
+        });
+
+        // 4. Parse date keywords (今天 / 明天 / 后天 / 周一..周日)
+        if (!toBacklog) {
+          text = text.replace(/(?:^|\s)(今天|今日|明天|明日|后天|周一|周二|周三|周四|周五|周六|周日)(?=\s|$)/g, (m, token) => {
+            hasDateToken = true;
+            if (token === '今天' || token === '今日') {
+              date = DEFAULT_TODAY;
+            } else if (token === '明天' || token === '明日') {
+              date = addDaysYMD(DEFAULT_TODAY, 1);
+            } else if (token === '后天') {
+              date = addDaysYMD(DEFAULT_TODAY, 2);
+            } else {
+              const idx = WEEKDAYS_MON_FIRST.findIndex(w => w.zh === token);
+              if (idx !== -1) {
+                date = getWeekDates(ui.activeWeekId)[idx];
+              }
+            }
+            return ' ';
+          });
+        }
+
+        // 5. Parse time HH:mm or H:mm (ASCII or full-width colon)
+        text = text.replace(/(?:^|\s)([01]?\d|2[0-3])[:：]([0-5]\d)(?=\s|$)/g, (m, h, min) => {
+          time = `${String(Number(h)).padStart(2, '0')}:${min}`;
+          return ' ';
+        });
+
+        const title = text.replace(/\s+/g, ' ').trim();
+        return {
+          title,
+          categoryId,
+          hasCategoryTag: Boolean(matchedCatName),
+          categoryName: matchedCatName || getCategory(categoryId).name,
+          categoryColor: getCategory(categoryId).color,
+          date: toBacklog ? '' : date,
+          hasDateToken,
+          toBacklog,
+          time,
+          pinned,
+          frequency
+        };
+      }
+
+      // ---------------- Pure Derived Selectors ----------------
+      function getCategory(categoryId) {
+        return state.categories.find(c => c.id === categoryId) || state.categories[0] || { id: 'default', name: '未分类', color: '#64748B' };
+      }
+
+      function sortTasksForDay(tasks) {
+        return [...tasks].sort((a, b) => {
+          const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+          if (pinDiff !== 0) return pinDiff;
+          const timeA = a.time || '99:99';
+          const timeB = b.time || '99:99';
+          if (timeA !== timeB) return timeA.localeCompare(timeB);
+          return (a.order || 0) - (b.order || 0);
+        });
+      }
+
+      function selectDayTasks(ymd, categoryFilter = 'all') {
+        const list = state.tasks.filter(t => {
+          if (t.date !== ymd) return false;
+          if (categoryFilter && categoryFilter !== 'all' && t.categoryId !== categoryFilter) return false;
+          return true;
+        });
+        return sortTasksForDay(list);
+      }
+
+      function selectDayProgress(ymd, categoryFilter = 'all') {
+        const list = selectDayTasks(ymd, categoryFilter);
+        const total = list.length;
+        const done = list.filter(t => t.status === 'done').length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        return { done, total, pct };
+      }
+
+      function selectWeekStats(weekId) {
+        const datesSet = new Set(getWeekDates(weekId));
+        const weekTasks = state.tasks.filter(t => t.date && datesSet.has(t.date));
+        const totalCount = weekTasks.length;
+        const todoCount = weekTasks.filter(t => t.status === 'todo').length;
+        const doingCount = weekTasks.filter(t => t.status === 'doing').length;
+        const doneCount = weekTasks.filter(t => t.status === 'done').length;
+        const completionRate = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+        return { weekTasks, totalCount, todoCount, doingCount, doneCount, completionRate };
+      }
+
+      function selectWeekGoals(weekId) {
+        return state.goals
+          .filter(g => g.weekId === weekId)
+          .sort((a, b) => (a.order || 0) - (b.order || 0));
+      }
+
+      function selectGoalProgress(goalId) {
+        const linked = state.tasks.filter(t => t.goalId === goalId);
+        const total = linked.length;
+        const done = linked.filter(t => t.status === 'done').length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        return { total, done, pct, linked };
+      }
+
+      function selectBacklogTasks(categoryFilter = 'all') {
+        return state.tasks
+          .filter(t => !t.date && (categoryFilter === 'all' || t.categoryId === categoryFilter))
+          .sort((a, b) => (a.order || 0) - (b.order || 0));
+      }
+
+      function selectOverdueTasks(anchorToday = DEFAULT_TODAY) {
+        return state.tasks
+          .filter(t => t.date && t.date < anchorToday && t.status !== 'done')
+          .sort((a, b) => {
+            if (a.date !== b.date) return a.date.localeCompare(b.date);
+            return (a.time || '99:99').localeCompare(b.time || '99:99');
+          });
+      }
+
+      function getShortCardTitle(title, categoryName) {
+        const raw = String(title || '').trim();
+        if (!categoryName) return raw;
+        const escaped = categoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const stripped = raw.replace(new RegExp(`^${escaped}[：:\\s]+`), '').trim();
+        return stripped || raw;
+      }
+
+      // ---------------- SVG Icons & Escaping ----------------
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function iconCheck(size = 12) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>`;
+      }
+
+      function iconEdit(size = 13) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+      }
+
+      function iconChart(size = 15) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#1677FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7" rx="1" fill="#10B981" stroke="none"/><rect x="12" y="6" width="3" height="11" rx="1" fill="#1677FF" stroke="none"/><rect x="17" y="13" width="3" height="4" rx="1" fill="#F59E0B" stroke="none"/></svg>`;
+      }
+
+      function iconTarget(size = 15) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#EF4444"/></svg>`;
+      }
+
+      function iconBolt(size = 15) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="#F59E0B" stroke="#D97706" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+      }
+
+      function iconNote(size = 16) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`;
+      }
+
+      function renderMiniRingSVG(pct, size = 16) {
+        const r = 6;
+        const c = 2 * Math.PI * r;
+        const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+        return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="${r}" fill="none" stroke="var(--kb-ring-track)" stroke-width="2.4"/>
+          <circle cx="8" cy="8" r="${r}" fill="none" stroke="var(--kb-blue)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 8 8)"/>
+        </svg>`;
+      }
+
+      function renderOverviewDonutSVG(pct) {
+        const r = 27;
+        const c = 2 * Math.PI * r;
+        const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+        return `<svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">
+          <circle cx="34" cy="34" r="${r}" fill="none" stroke="var(--kb-ring-track)" stroke-width="7"/>
+          <circle cx="34" cy="34" r="${r}" fill="none" stroke="var(--kb-blue)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 34 34)" style="transition:stroke-dashoffset 0.35s ease"/>
+        </svg>`;
+      }
+
+      // ---------------- Toast & Hover Popover ----------------
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toastEl');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+      }
+
+      const popoverEl = document.getElementById('cardHoverPopover');
+      function hideHoverPopover() {
+        popoverEl.classList.remove('visible');
+        popoverEl.hidden = true;
+      }
+
+      function showHoverPopover(cardEl, taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const cat = getCategory(task.categoryId);
+        const goal = task.goalId ? state.goals.find(g => g.id === task.goalId) : null;
+        const rule = getRuleForTask(task);
+        const isOverdue = Boolean(task.date && task.date < DEFAULT_TODAY && task.status !== 'done');
+        const statusLabel = task.status === 'done' ? '已完成' : (task.status === 'doing' ? '进行中' : '待办');
+
+        popoverEl.innerHTML = `
+          <div class="kb-popover-title">${esc(task.title)}</div>
+          <div class="kb-popover-meta">
+            <span class="kb-badge" style="background:${cat.color}1A;color:${cat.color};">${esc(cat.name)}</span>
+            <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-text-secondary);border:1px solid var(--kb-border);">${esc(task.date || '灵感池')}${task.time ? ` ${esc(task.time)}` : ''}</span>
+            <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-muted);border:1px solid var(--kb-border);">${statusLabel}</span>
+            ${task.pinned ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
+            ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${FREQ_LABELS[rule.frequency] || '周期'}</span>` : ''}
+            ${isOverdue ? `<span class="kb-badge kb-badge-overdue">🔴 逾期未完成</span>` : ''}
+            ${task.rolledFrom ? `<span class="kb-badge kb-badge-rolled">↪ 顺延自 ${formatMonthDayDot(task.rolledFrom)}</span>` : ''}
+            ${goal ? `<span class="kb-goal-chip">🎯 ${esc(goal.title)}</span>` : ''}
+          </div>
+          <div class="kb-popover-hint">点击卡片编辑详情 · 拖拽可跨天改期</div>
+        `;
+        popoverEl.hidden = false;
+
+        const rect = cardEl.getBoundingClientRect();
+        const popRect = popoverEl.getBoundingClientRect();
+        let left = rect.left;
+        if (left + popRect.width > window.innerWidth - 12) {
+          left = Math.max(12, window.innerWidth - popRect.width - 12);
+        }
+        let top = rect.bottom + 8;
+        if (top + popRect.height > window.innerHeight - 12) {
+          top = Math.max(12, rect.top - popRect.height - 8);
+        }
+        popoverEl.style.left = `${left}px`;
+        popoverEl.style.top = `${top}px`;
+        requestAnimationFrame(() => popoverEl.classList.add('visible'));
+      }
+
+      // ---------------- Mutations ----------------
+      function toggleTaskDone(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        if (task.status === 'done') {
+          task.status = 'todo';
+          delete task.doneAt;
+        } else {
+          task.status = 'done';
+          task.doneAt = new Date().toISOString();
+        }
+        persistState();
+        render();
+      }
+
+      function cycleTaskDoing(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task || task.status === 'done') return;
+        task.status = task.status === 'doing' ? 'todo' : 'doing';
+        persistState();
+        render();
+        showToast(task.status === 'doing' ? '已标记为「进行中」' : '已切换为「待办」');
+      }
+
+      function toggleTaskFocus(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        task.pinned = !task.pinned;
+        persistState();
+        render();
+        showToast(task.pinned ? '⭐ 已设为当日重点并置顶' : '已取消当日重点');
+      }
+
+      function rolloverTaskToToday(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const oldDate = task.date;
+        const maxOrder = state.tasks.filter(t => t.date === DEFAULT_TODAY).reduce((m, t) => Math.max(m, t.order || 0), 0);
+        task.rolledFrom = task.rolledFrom || oldDate;
+        task.date = DEFAULT_TODAY;
+        task.order = maxOrder + 1;
+        persistState();
+        render();
+        showToast(`已顺延至今天 (${formatMonthDayDot(DEFAULT_TODAY)})`);
+      }
+
+      function rolloverAllOverdueToToday() {
+        const overdue = selectOverdueTasks(DEFAULT_TODAY);
+        if (!overdue.length) return;
+        let maxOrder = state.tasks.filter(t => t.date === DEFAULT_TODAY).reduce((m, t) => Math.max(m, t.order || 0), 0);
+        for (const task of overdue) {
+          task.rolledFrom = task.rolledFrom || task.date;
+          task.date = DEFAULT_TODAY;
+          maxOrder += 1;
+          task.order = maxOrder;
+        }
+        ui.rolloverBannerDismissed = false;
+        ui.rolloverExpanded = false;
+        persistState();
+        render();
+        showToast(`已将 ${overdue.length} 项未完成任务顺延到今天`);
+      }
+
+      function cycleBacklogStage(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const idx = STAGES.findIndex(s => s.key === (task.stage || 'idea'));
+        const next = STAGES[(idx + 1) % STAGES.length];
+        task.stage = next.key;
+        persistState();
+        render();
+        showToast(`阶段已更新：${next.label}`);
+      }
+
+      function normalizeDayOrder(date) {
+        const dayTasks = sortTasksForDay(state.tasks.filter(t => t.date === date));
+        dayTasks.forEach((t, idx) => { t.order = idx + 1; });
+      }
+
+      function scheduleTaskToDate(taskId, targetDate, targetOrder = null) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const wasBacklog = !task.date;
+        task.date = targetDate;
+        if (targetOrder !== null) {
+          task.order = targetOrder;
+        } else {
+          const dayTasks = state.tasks.filter(t => t.date === targetDate && t.id !== task.id);
+          const maxOrder = dayTasks.reduce((m, t) => Math.max(m, t.order || 0), 0);
+          task.order = maxOrder + 1;
+        }
+        if (wasBacklog) {
+          delete task.stage;
+          if (!task.time) task.time = '10:00';
+        }
+        normalizeDayOrder(targetDate);
+        persistState();
+        render();
+        const info = formatDayHeaderZH(targetDate);
+        showToast(wasBacklog ? `已排期至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)})` : `已改期至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)})`);
+      }
+
+      function moveTaskToBacklog(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        task.date = '';
+        task.time = '';
+        task.status = 'todo';
+        delete task.doneAt;
+        task.pinned = false;
+        delete task.ruleId;
+        task.stage = task.stage || 'idea';
+        const maxOrder = state.tasks.filter(t => !t.date).reduce((m, t) => Math.max(m, t.order || 0), 0);
+        task.order = maxOrder + 1;
+        persistState();
+        render();
+        showToast('已移回待攻坚任务与灵感池');
+      }
+
+      function submitSmartQuickAdd(rawInput, defaultDate) {
+        const parsed = parseSmartTaskInput(rawInput, defaultDate);
+        if (!parsed.title) {
+          showToast('请输入任务名称，例如：#AI 14:00 模型测试');
+          return false;
+        }
+
+        if (parsed.frequency !== 'none' && !parsed.toBacklog) {
+          const startDate = parsed.date || DEFAULT_TODAY;
+          const rule = {
+            id: generateId('rule'),
+            title: parsed.title,
+            categoryId: parsed.categoryId,
+            goalId: '',
+            time: parsed.time || '21:00',
+            frequency: parsed.frequency,
+            weekdays: parsed.frequency === 'weekdays' ? [1,2,3,4,5] : (parsed.frequency === 'weekends' ? [6,7] : [1,2,3,4,5,6,7]),
+            startDate,
+            active: true,
+            skipDates: []
+          };
+          state.recurringRules.push(rule);
+          ensureRecurringTasksForDates(ui.activeTab === 'today' ? [ui.selectedDate] : getWeekDates(ui.activeWeekId));
+          if (parsed.pinned) {
+            const instance = state.tasks.find(t => t.ruleId === rule.id && t.date === startDate);
+            if (instance) instance.pinned = true;
+          }
+          persistState();
+          render();
+          showToast(`已创建周期任务「${parsed.title}」(${FREQ_LABELS[parsed.frequency]})`);
+          return true;
+        }
+
+        const targetDate = parsed.toBacklog ? '' : parsed.date;
+        const maxOrder = state.tasks.filter(t => (t.date || '') === targetDate).reduce((m, t) => Math.max(m, t.order || 0), 0);
+        state.tasks.push({
+          id: generateId('t'),
+          title: parsed.title,
+          categoryId: parsed.categoryId,
+          goalId: '',
+          date: targetDate,
+          time: targetDate ? parsed.time : '',
+          status: 'todo',
+          ...(targetDate ? {} : { stage: 'idea' }),
+          pinned: parsed.pinned,
+          order: maxOrder + 1
+        });
+        persistState();
+        render();
+        showToast(targetDate
+          ? `已添加至 ${formatMonthDayDot(targetDate)} · ${parsed.categoryName}${parsed.time ? ` ${parsed.time}` : ''}`
+          : `已加入灵感池 · ${parsed.categoryName}`);
+        return true;
+      }
+
+      // ---------------- Shared UI Partials ----------------
+      function renderRolloverBannerHtml() {
+        const overdue = selectOverdueTasks(DEFAULT_TODAY);
+        if (!overdue.length || ui.rolloverBannerDismissed) return '';
+        const listHtml = ui.rolloverExpanded
+          ? `<div class="kb-rollover-list">
+              ${overdue.map(t => {
+                const cat = getCategory(t.categoryId);
+                return `
+                  <div class="kb-rollover-item">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                      <span class="kb-overdue-dot" title="逾期未完成"></span>
+                      <span class="kb-badge" style="background:${cat.color}1A;color:${cat.color};">${formatMonthDayDot(t.date)}</span>
+                      <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.title)}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <button class="kb-btn kb-btn-sm kb-btn-primary" type="button" data-action="rollover-one" data-id="${esc(t.id)}">顺延到今天</button>
+                      <button class="kb-btn kb-btn-sm" type="button" data-action="toggle-done" data-id="${esc(t.id)}">直接完成</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`
+          : '';
+
+        return `
+          <div class="kb-rollover-banner" id="rolloverBanner">
+            <div class="kb-rollover-top">
+              <div class="kb-rollover-msg">
+                <span class="kb-overdue-dot"></span>
+                <span>昨日及过去有 <strong>${overdue.length}</strong> 项未完成任务尚未闭环，是否顺延到今天 (${formatMonthDayDot(DEFAULT_TODAY)})？</span>
+              </div>
+              <div class="kb-rollover-actions">
+                <button id="rolloverToggleDetailBtn" class="kb-btn kb-btn-sm" type="button" data-action="toggle-rollover-detail">${ui.rolloverExpanded ? '收起明细' : '查看明细'}</button>
+                <button id="rolloverAllBtn" class="kb-btn kb-btn-sm kb-btn-primary" type="button" data-action="rollover-all">一键顺延到今天</button>
+                <button id="dismissRolloverBtn" class="kb-btn kb-btn-sm" type="button" data-action="dismiss-rollover">暂不处理</button>
+              </div>
+            </div>
+            ${listHtml}
+          </div>
+        `;
+      }
+
+      function renderQuickBarHtml(placeholderText) {
+        return `
+          <div class="kb-quick-bar-wrap">
+            <div class="kb-quick-bar">
+              <span class="kb-quick-icon">⚡</span>
+              <input
+                id="quickAddInput"
+                class="kb-quick-input"
+                type="text"
+                placeholder="${esc(placeholderText)}"
+                autocomplete="off"
+              />
+              <span class="kb-kbd" title="按 N 快捷聚焦">N</span>
+              <button id="quickAddSubmitBtn" class="kb-quick-submit" type="button" data-action="submit-quick-add">添加 ↵</button>
+            </div>
+            <div id="quickParsePreview" class="kb-parse-preview" hidden></div>
+          </div>
+        `;
+      }
+
+      function updateQuickParsePreview(inputEl, previewEl, defaultDate) {
+        const val = inputEl.value.trim();
+        if (!val) {
+          previewEl.hidden = true;
+          previewEl.innerHTML = '';
+          return;
+        }
+        const parsed = parseSmartTaskInput(val, defaultDate);
+        const freqBadge = parsed.frequency !== 'none'
+          ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${FREQ_LABELS[parsed.frequency]}</span>`
+          : '';
+        const dateBadge = parsed.toBacklog
+          ? `<span class="kb-parse-tag">⚡ 放入灵感池</span>`
+          : `<span class="kb-parse-tag">📅 ${formatMonthDayDot(parsed.date)}</span>`;
+        previewEl.innerHTML = `
+          <span style="color:var(--kb-muted);">实时解析：</span>
+          <span class="kb-parse-tag"><span class="kb-filter-dot" style="background:${parsed.categoryColor};"></span>${esc(parsed.categoryName)}</span>
+          ${dateBadge}
+          ${parsed.time ? `<span class="kb-parse-tag">⏰ ${esc(parsed.time)}</span>` : ''}
+          ${freqBadge}
+          ${parsed.pinned ? `<span class="kb-parse-tag" style="color:var(--kb-amber);">★ 今日重点</span>` : ''}
+          <span class="kb-parse-tag">📝 ${esc(parsed.title || '（待补充标题）')}</span>
+        `;
+        previewEl.hidden = false;
+      }
+
+      // ---------------- Render Tab 1: 今日打卡 ----------------
+      function renderTabToday() {
+        const ymd = ui.selectedDate;
+        ensureRecurringTasksForDates([ymd]);
+
+        const dayInfo = formatDayHeaderZH(ymd);
+        const dayWeek = getISOWeekInfo(ymd);
+        const enWeekday = WEEKDAYS_MON_FIRST[dayWeek.weekday - 1].en;
+        const tasks = selectDayTasks(ymd);
+        const progress = selectDayProgress(ymd);
+        const overdue = selectOverdueTasks(DEFAULT_TODAY);
+        const goalMap = new Map(state.goals.map(g => [g.id, g]));
+
+        const tasksHtml = tasks.length
+          ? tasks.map(t => {
+              const cat = getCategory(t.categoryId);
+              const isDone = t.status === 'done';
+              const isDoing = t.status === 'doing';
+              const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && !isDone);
+              const goal = t.goalId ? goalMap.get(t.goalId) : null;
+              const rule = getRuleForTask(t);
+              const checkStyle = isDone
+                ? `background:${cat.color};border-color:${cat.color};`
+                : `border-color:${cat.color}88;`;
+
+              return `
+                <div class="kb-today-task ${isDone ? 'is-done' : ''} ${t.pinned ? 'is-focus' : ''} ${isOverdue ? 'is-overdue' : ''}" style="border-left-color:${cat.color};" data-task-id="${esc(t.id)}">
+                  <button
+                    class="kb-checkbox ${isDone ? 'checked' : ''}"
+                    style="${checkStyle}"
+                    type="button"
+                    data-action="toggle-done"
+                    data-id="${esc(t.id)}"
+                    aria-label="${isDone ? '标记为未完成' : '标记为已完成'}"
+                    aria-pressed="${isDone}"
+                  >${isDone ? iconCheck(12) : ''}</button>
+                  <div class="kb-today-task-body" data-action="edit-task" data-id="${esc(t.id)}">
+                    <div class="kb-today-task-title-row">
+                      ${isOverdue ? `<span class="kb-overdue-dot" title="过去日期未完成任务"></span>` : ''}
+                      <span class="kb-today-task-title">${esc(t.title)}</span>
+                      ${t.pinned ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
+                      ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${FREQ_LABELS[rule.frequency] || '周期'}</span>` : ''}
+                      ${isDoing ? `<span class="kb-badge kb-badge-doing">进行中</span>` : ''}
+                      ${isOverdue ? `<span class="kb-badge kb-badge-overdue">逾期未完成</span>` : ''}
+                      ${t.rolledFrom ? `<span class="kb-badge kb-badge-rolled">↪ 顺延自 ${formatMonthDayDot(t.rolledFrom)}</span>` : ''}
+                    </div>
+                    <div class="kb-today-task-meta">
+                      ${t.time ? `<span class="kb-time-text" style="color:${cat.color};">${esc(t.time)}</span>` : `<span class="kb-time-text" style="color:var(--kb-faint);">全天</span>`}
+                      <span style="color:${cat.color};font-weight:500;">· ${esc(cat.name)}</span>
+                      ${goal ? `<span class="kb-goal-chip" title="所属核心任务：${esc(goal.title)}">🎯 ${esc(goal.title)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="kb-task-actions">
+                    ${isOverdue ? `<button class="kb-inline-rollover-btn" type="button" data-action="rollover-one" data-id="${esc(t.id)}" title="将此未完成任务顺延到今天">↪ 顺延至今天</button>` : ''}
+                    ${!isDone ? `<button class="kb-status-cycle-btn" type="button" data-action="cycle-doing" data-id="${esc(t.id)}" title="切换待办/进行中">${isDoing ? '切回待办' : '设为进行中'}</button>` : ''}
+                    <button
+                      class="kb-focus-btn ${t.pinned ? 'active' : ''}"
+                      type="button"
+                      data-action="toggle-focus"
+                      data-id="${esc(t.id)}"
+                      title="${t.pinned ? '取消今日重点（重点任务置顶优先执行）' : '设为当日重点并置顶排序'}"
+                      aria-pressed="${Boolean(t.pinned)}"
+                    >${t.pinned ? '★ 已设重点' : '☆ 设为重点'}</button>
+                    <button class="kb-icon-btn" type="button" data-action="edit-task" data-id="${esc(t.id)}" title="编辑任务详情" aria-label="编辑任务详情">${iconEdit(13)}</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div class="kb-empty-state">这一天暂无排期任务，可在上方输入 <code>#AI 14:00 模型测试</code> 快速创建，或点击下方「+ 添加任务」。</div>`;
+
+        const legendHtml = state.categories.map(cat => `
+          <span class="kb-legend-item">
+            <span class="kb-legend-swatch" style="background:${cat.color};"></span>
+            <span>${esc(cat.name)}</span>
+          </span>
+        `).join('');
+
+        return `
+          <section class="kb-page-header">
+            <div class="kb-header-left">
+              <div class="kb-title-row">
+                <h1 class="kb-h1">今日打卡</h1>
+              </div>
+              <div class="kb-subtitle-row">
+                <span class="kb-subtitle" id="todaySubtitle">${dayInfo.zhDate} ${dayInfo.weekdayZh} · 第${dayInfo.weekNo}周</span>
+                <div class="kb-nav-group" role="group" aria-label="切换日期">
+                  <button class="kb-nav-btn" type="button" data-action="prev-day" title="前一天 ([)">‹ 前一天</button>
+                  <button class="kb-nav-btn ${ymd !== DEFAULT_TODAY ? 'is-away' : 'is-current'}" type="button" data-action="go-today" title="回到今天 (T)">回到今天</button>
+                  <button class="kb-nav-btn" type="button" data-action="next-day" title="后一天 (])">后一天 ›</button>
+                </div>
+              </div>
+            </div>
+            <div class="kb-header-right">
+              ${overdue.length && ui.rolloverBannerDismissed ? `<button class="kb-overdue-pill-btn" type="button" data-action="reopen-rollover">🔴 ${overdue.length}项逾期未顺延</button>` : ''}
+              <button id="todayRecurringBtn" class="kb-tool-btn" type="button" data-action="open-recurring">🔁 周期打卡 (${state.recurringRules.filter(r => r.active).length})</button>
+              <div class="kb-status-pill" id="todayHeaderStatus">
+                ${renderMiniRingSVG(progress.pct, 17)}
+                <span>${progress.done}/${progress.total} 已完成 · ${progress.pct}%</span>
+              </div>
+            </div>
+          </section>
+
+          ${ymd === DEFAULT_TODAY ? renderRolloverBannerHtml() : ''}
+
+          <section class="kb-today-wrap">
+            <div class="kb-today-card">
+              <div class="kb-today-card-top">
+                <div class="kb-today-card-title">
+                  今日打卡 <span class="muted">· ${dayInfo.weekdayZh} ${enWeekday}</span>
+                </div>
+                <div class="kb-today-top-actions">
+                  <button class="kb-today-jump-btn" type="button" data-action="go-today">今日</button>
+                </div>
+              </div>
+
+              <div class="kb-today-progress-row">
+                <div class="kb-day-circle" title="${esc(ymd)}">${dayInfo.dayNum}</div>
+                <div class="kb-progress-track" aria-label="今日完成进度 ${progress.pct}%">
+                  <div class="kb-progress-fill" style="width:${progress.pct}%;"></div>
+                </div>
+                <div class="kb-mini-fraction" id="todayMiniFraction">
+                  <span style="color:var(--kb-blue);">✓</span>
+                  <span>${progress.done}/${progress.total}</span>
+                </div>
+              </div>
+
+              ${renderQuickBarHtml('快速新建 (按 N 聚焦)：如 "#AI 14:00 模型测试"、"#个人 每天 21:00 阅读" 或 "#电商 选品 !重点"')}
+
+              <div class="kb-today-list" id="todayTaskList">
+                ${tasksHtml}
+              </div>
+
+              <button id="todayAddTaskBtn" class="kb-add-dashed-btn" type="button" data-action="open-add-task" data-date="${esc(ymd)}">
+                + 添加任务（完整表单 / 周期设置）
+              </button>
+
+              <div class="kb-legend" aria-label="分类图例">
+                ${legendHtml}
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      // ---------------- Render Board Card & Day Column Helpers ----------------
+      function renderBoardCardHtml(t, ymd) {
+        const cat = getCategory(t.categoryId);
+        const isDone = t.status === 'done';
+        const isDoing = t.status === 'doing';
+        const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && !isDone);
+        const shortTitle = getShortCardTitle(t.title, cat.name);
+        const checkStyle = isDone
+          ? `background:${cat.color};border-color:${cat.color};`
+          : `border-color:${cat.color}88;`;
+
+        return `
+          <div
+            class="kb-board-card ${isDone ? 'is-done' : ''} ${isOverdue ? 'is-overdue' : ''} ${t.pinned ? 'is-focus' : ''}"
+            style="border-left-color:${cat.color};"
+            draggable="true"
+            data-drag-task-id="${esc(t.id)}"
+            data-drop-date="${esc(ymd)}"
+            data-drop-order="${t.order || 0}"
+            data-hover-task-id="${esc(t.id)}"
+          >
+            <div class="kb-board-card-top">
+              <button
+                class="kb-mini-checkbox ${isDone ? 'checked' : ''}"
+                style="${checkStyle}"
+                type="button"
+                data-action="toggle-done"
+                data-id="${esc(t.id)}"
+                aria-label="${isDone ? '标记为未完成' : '标记为已完成'}"
+                aria-pressed="${isDone}"
+              >${isDone ? iconCheck(9) : ''}</button>
+              <div class="kb-board-card-title" data-action="edit-task" data-id="${esc(t.id)}">${esc(shortTitle)}</div>
+              ${isOverdue ? `<span class="kb-overdue-dot" title="过去日期未完成任务"></span>` : ''}
+            </div>
+            <div class="kb-board-card-foot">
+              <span class="kb-board-time" style="color:${cat.color};">${t.time ? esc(t.time) : '全天'}</span>
+              <span class="kb-board-indicators">
+                ${isDoing ? `<span class="kb-doing-dot" title="进行中"></span>` : ''}
+                ${t.ruleId ? `<span class="kb-repeat-mini" title="周期打卡任务">🔁</span>` : ''}
+                ${t.pinned ? `<span class="kb-star-mini" title="当日重点任务（置顶）">★</span>` : ''}
+              </span>
+            </div>
+          </div>
+        `;
+      }
+
+      // ---------------- Render Tab 2: 本周看板 ----------------
+      function renderTabWeek() {
+        const weekMeta = parseWeekLabel(ui.activeWeekId);
+        ensureRecurringTasksForDates(weekMeta.dates);
+
+        const weekStats = selectWeekStats(ui.activeWeekId);
+        const weekGoals = selectWeekGoals(ui.activeWeekId);
+        const backlogTasks = selectBacklogTasks(ui.activeCategoryId);
+        const overdue = selectOverdueTasks(DEFAULT_TODAY);
+        const review = state.weeklyReviews[ui.activeWeekId];
+        const isAwayFromCurrent = ui.activeWeekId !== currentWeekId;
+
+        const filterPillsHtml = `
+          <button class="kb-filter-pill ${ui.activeCategoryId === 'all' ? 'active' : ''}" type="button" data-action="filter-cat" data-cat-id="all">全部</button>
+          ${state.categories.map(cat => `
+            <button class="kb-filter-pill ${ui.activeCategoryId === cat.id ? 'active' : ''}" type="button" data-action="filter-cat" data-cat-id="${esc(cat.id)}">
+              <span class="kb-filter-dot" style="background:${cat.color};"></span>
+              <span>${esc(cat.name)}</span>
+            </button>
+          `).join('')}
+          <button id="openCategoryModalBtn" class="kb-filter-pill" type="button" data-action="open-cat-modal">+ 自定义</button>
+        `;
+
+        // Build Mon-Fri columns
+        const monFriHtml = weekMeta.dates.slice(0, 5).map((ymd, idx) => {
+          const wd = WEEKDAYS_MON_FIRST[idx];
+          const dayNum = parseYMD(ymd).d;
+          const isToday = ymd === DEFAULT_TODAY;
+          const dayTasks = selectDayTasks(ymd, ui.activeCategoryId);
+          const dayProg = selectDayProgress(ymd, ui.activeCategoryId);
+          const cardsHtml = dayTasks.map(t => renderBoardCardHtml(t, ymd)).join('');
+
+          return `
+            <div class="kb-day-col ${isToday ? 'is-today' : ''}" data-drop-col-date="${esc(ymd)}">
+              <div class="kb-col-header">
+                <div class="kb-col-weekday-row">
+                  <span class="kb-col-weekday">${wd.zh} ${wd.en}</span>
+                  ${isToday ? `<span class="kb-today-badge">今日</span>` : ''}
+                </div>
+                <button
+                  class="kb-col-daynum"
+                  type="button"
+                  data-action="jump-to-day-tab"
+                  data-date="${esc(ymd)}"
+                  title="点击进入 ${ymd} 今日打卡视图"
+                >${dayNum}</button>
+                <span class="kb-col-count">
+                  <span style="color:var(--kb-blue);">✓</span>
+                  <span>${dayProg.done}/${dayProg.total}</span>
+                </span>
+              </div>
+              <div class="kb-col-cards" data-drop-col-date="${esc(ymd)}">
+                ${cardsHtml}
+              </div>
+              <button class="kb-col-add-btn" type="button" data-action="open-add-task" data-date="${esc(ymd)}">+ 添加</button>
+            </div>
+          `;
+        }).join('');
+
+        // Weekend (Sat & Sun): Merged or Narrowed Split
+        const satYmd = weekMeta.dates[5];
+        const sunYmd = weekMeta.dates[6];
+        let weekendHtml = '';
+
+        if (ui.weekendMerged) {
+          weekendHtml = `
+            <div class="kb-weekend-merged-col" id="weekendMergedCol">
+              ${[
+                { ymd: satYmd, wd: WEEKDAYS_MON_FIRST[5] },
+                { ymd: sunYmd, wd: WEEKDAYS_MON_FIRST[6] }
+              ].map(({ ymd, wd }) => {
+                const dayNum = parseYMD(ymd).d;
+                const isToday = ymd === DEFAULT_TODAY;
+                const dayTasks = selectDayTasks(ymd, ui.activeCategoryId);
+                const dayProg = selectDayProgress(ymd, ui.activeCategoryId);
+                return `
+                  <div class="kb-weekend-sub ${isToday ? 'is-today' : ''}" data-drop-col-date="${esc(ymd)}">
+                    <div class="kb-col-header">
+                      <div style="display:flex;align-items:center;gap:5px;">
+                        <button
+                          class="kb-col-daynum"
+                          style="width:24px;height:24px;font-size:13px;"
+                          type="button"
+                          data-action="jump-to-day-tab"
+                          data-date="${esc(ymd)}"
+                          title="查看 ${ymd} 今日打卡"
+                        >${dayNum}</button>
+                        <span class="kb-col-weekday">${wd.zh}</span>
+                        ${isToday ? `<span class="kb-today-badge">今日</span>` : ''}
+                      </div>
+                      <span class="kb-col-count">
+                        <span style="color:var(--kb-blue);">✓</span>
+                        <span>${dayProg.done}/${dayProg.total}</span>
+                      </span>
+                    </div>
+                    <div class="kb-col-cards" data-drop-col-date="${esc(ymd)}">
+                      ${dayTasks.map(t => renderBoardCardHtml(t, ymd)).join('')}
+                    </div>
+                    <button class="kb-col-add-btn" type="button" data-action="open-add-task" data-date="${esc(ymd)}">+ 添加</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          weekendHtml = [
+            { ymd: satYmd, wd: WEEKDAYS_MON_FIRST[5] },
+            { ymd: sunYmd, wd: WEEKDAYS_MON_FIRST[6] }
+          ].map(({ ymd, wd }) => {
+            const dayNum = parseYMD(ymd).d;
+            const isToday = ymd === DEFAULT_TODAY;
+            const dayTasks = selectDayTasks(ymd, ui.activeCategoryId);
+            const dayProg = selectDayProgress(ymd, ui.activeCategoryId);
+            return `
+              <div class="kb-day-col is-weekend ${isToday ? 'is-today' : ''}" data-drop-col-date="${esc(ymd)}">
+                <div class="kb-col-header">
+                  <div class="kb-col-weekday-row">
+                    <span class="kb-col-weekday">${wd.zh} ${wd.en}</span>
+                    ${isToday ? `<span class="kb-today-badge">今日</span>` : ''}
+                  </div>
+                  <button
+                    class="kb-col-daynum"
+                    type="button"
+                    data-action="jump-to-day-tab"
+                    data-date="${esc(ymd)}"
+                    title="查看 ${ymd} 今日打卡"
+                  >${dayNum}</button>
+                  <span class="kb-col-count">
+                    <span style="color:var(--kb-blue);">✓</span>
+                    <span>${dayProg.done}/${dayProg.total}</span>
+                  </span>
+                </div>
+                <div class="kb-col-cards" data-drop-col-date="${esc(ymd)}">
+                  ${dayTasks.map(t => renderBoardCardHtml(t, ymd)).join('')}
+                </div>
+                <button class="kb-col-add-btn" type="button" data-action="open-add-task" data-date="${esc(ymd)}">+ 添加</button>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const goalsHtml = weekGoals.length
+          ? weekGoals.map(g => {
+              const cat = getCategory(g.categoryId);
+              const prog = selectGoalProgress(g.id);
+              return `
+                <div class="kb-goal-item" data-action="edit-goal" data-id="${esc(g.id)}" title="点击编辑目标或查看关联任务 (${prog.done}/${prog.total})">
+                  <div class="kb-goal-top">
+                    <span class="kb-goal-name">
+                      <span class="kb-filter-dot" style="background:${cat.color};"></span>
+                      <span>${esc(g.title)}</span>
+                    </span>
+                    <span class="kb-goal-pct">${prog.pct}%</span>
+                  </div>
+                  <div class="kb-goal-track">
+                    <div class="kb-goal-fill" style="width:${prog.pct}%;background:var(--kb-blue);"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div style="font-size:12px;color:var(--kb-muted);padding:4px 0;">本周暂无核心任务，点击右上角「+ 添加」设定。</div>`;
+
+        const backlogHtml = backlogTasks.length
+          ? backlogTasks.map(t => {
+              const cat = getCategory(t.categoryId);
+              const stageObj = STAGES.find(s => s.key === (t.stage || 'idea')) || STAGES[0];
+              return `
+                <div
+                  class="kb-backlog-item"
+                  style="border-left-color:${cat.color};"
+                  draggable="true"
+                  data-drag-task-id="${esc(t.id)}"
+                >
+                  <span class="kb-drag-grip" aria-hidden="true">⋮⋮</span>
+                  <span class="kb-backlog-title" data-action="edit-task" data-id="${esc(t.id)}" title="${esc(t.title)}（拖拽到左侧日期列或点击「排期」）">${esc(t.title)}</span>
+                  <div class="kb-backlog-controls">
+                    <button class="kb-schedule-btn" type="button" data-action="open-schedule" data-id="${esc(t.id)}" title="快速排期到本周某天">排期</button>
+                    <button class="kb-stage-badge ${stageObj.cls}" type="button" data-action="cycle-stage" data-id="${esc(t.id)}" title="点击推进阶段">${stageObj.label}</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div style="font-size:12px;color:var(--kb-muted);padding:6px 0;">灵感池已全部排期完成！点击「+ 添加任务」记录新灵感。</div>`;
+
+        const reviewSnippet = review && review.content.trim()
+          ? review.content.trim().split('\n')[0]
+          : '点击记录本周收获与反思';
+
+        return `
+          <section class="kb-page-header">
+            <div class="kb-header-left">
+              <div class="kb-title-row">
+                <h1 class="kb-h1">本周看板</h1>
+              </div>
+              <div class="kb-subtitle-row">
+                <span class="kb-subtitle" id="weekSubtitle">${weekMeta.year}年第${weekMeta.weekNo}周 (${weekMeta.rangeLabel}) · 个人看板</span>
+                <div class="kb-nav-group" role="group" aria-label="切换周次">
+                  <button id="prevWeekBtn" class="kb-nav-btn" type="button" data-action="prev-week" title="上一周 ([)">◀ 上一周</button>
+                  <button id="currWeekBtn" class="kb-nav-btn ${isAwayFromCurrent ? 'is-away' : 'is-current'}" type="button" data-action="curr-week" title="回到本周 (T)">回到本周</button>
+                  <button id="nextWeekBtn" class="kb-nav-btn" type="button" data-action="next-week" title="下一周 (])">下一周 ▶</button>
+                </div>
+              </div>
+            </div>
+            <div class="kb-header-right">
+              ${overdue.length && ui.rolloverBannerDismissed ? `<button class="kb-overdue-pill-btn" type="button" data-action="reopen-rollover">🔴 ${overdue.length}项逾期未顺延</button>` : ''}
+              <button id="weekRecurringBtn" class="kb-tool-btn" type="button" data-action="open-recurring">🔁 周期打卡 (${state.recurringRules.filter(r => r.active).length})</button>
+              <div class="kb-status-pill" id="weekHeaderCompletion">
+                ${renderMiniRingSVG(weekStats.completionRate, 17)}
+                <span>${weekStats.doneCount}/${weekStats.totalCount} 已完成 · ${weekStats.completionRate}%</span>
+              </div>
+            </div>
+          </section>
+
+          ${renderRolloverBannerHtml()}
+
+          <section class="kb-week-layout ${ui.sidebarCollapsed ? 'sidebar-collapsed' : ''}">
+            <div class="kb-board-main">
+              <div class="kb-board-toolbar">
+                <div class="kb-filter-bar" role="group" aria-label="按分类筛选">
+                  ${filterPillsHtml}
+                </div>
+                <div class="kb-view-toggles">
+                  ${ui.sidebarCollapsed ? `<button class="kb-tool-btn" type="button" data-action="toggle-sidebar-focus-backlog">⚡ 灵感池 (${backlogTasks.length})</button><button class="kb-tool-btn" type="button" data-action="open-review">📝 每周复盘</button>` : ''}
+                  <button id="toggleWeekendModeBtn" class="kb-tool-btn" type="button" data-action="toggle-weekend-mode" title="切换周末合并/分列视图 (W)">${ui.weekendMerged ? '📅 周末：合并' : '📅 周末：缩窄分列'}</button>
+                  <button id="toggleSidebarBtn" class="kb-tool-btn" type="button" data-action="toggle-sidebar" title="收起/展开右侧栏释放列宽 (B)">${ui.sidebarCollapsed ? '⇤ 展开右栏' : '⇥ 收起右栏'}</button>
+                </div>
+              </div>
+
+              ${renderQuickBarHtml('快速新建 (按 N 聚焦)：如 "#AI 14:00 模型测试"、"#电商 周三 09:30 上新 !重点" 或 "#灵感 研究Agent"')}
+
+              <div class="kb-columns-scroll">
+                <div class="kb-columns-grid ${ui.weekendMerged ? 'weekend-merged' : 'weekend-split'}" id="weekColumnsGrid">
+                  ${monFriHtml}
+                  ${weekendHtml}
+                </div>
+              </div>
+            </div>
+
+            <aside class="kb-sidebar" id="weekSidebar" ${ui.sidebarCollapsed ? 'hidden' : ''}>
+              <!-- 1. 个人概览 -->
+              <div class="kb-side-card" id="overviewCard">
+                <div class="kb-side-head">
+                  <h2 class="kb-side-title">${iconChart()} <span>个人概览 (Overview)</span></h2>
+                  <span style="font-size:11.5px;font-weight:600;color:var(--kb-muted);font-variant-numeric:tabular-nums;">${weekStats.doneCount}/${weekStats.totalCount} 已完成</span>
+                </div>
+                <div class="kb-overview-body">
+                  <div class="kb-donut-wrap">
+                    ${renderOverviewDonutSVG(weekStats.completionRate)}
+                    <div class="kb-donut-label" id="overviewPct">${weekStats.completionRate}%</div>
+                  </div>
+                  <div class="kb-overview-stats">
+                    <div class="kb-stat-box">
+                      <span class="kb-stat-label">待办</span>
+                      <span class="kb-stat-value" id="overviewTodo">${weekStats.todoCount}</span>
+                    </div>
+                    <div class="kb-stat-box">
+                      <span class="kb-stat-label">进行中</span>
+                      <span class="kb-stat-value" id="overviewDoing">${weekStats.doingCount}</span>
+                    </div>
+                    <div class="kb-stat-box">
+                      <span class="kb-stat-label">已完成</span>
+                      <span class="kb-stat-value" id="overviewDone">${weekStats.doneCount}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. 本周核心任务 -->
+              <div class="kb-side-card" id="keyFocusCard">
+                <div class="kb-side-head">
+                  <h2 class="kb-side-title">${iconTarget()} <span>本周核心任务 (Key Focus)</span></h2>
+                  <button id="addGoalBtn" class="kb-side-action-btn" type="button" data-action="open-add-goal">+ 添加</button>
+                </div>
+                <div class="kb-goals-list">
+                  ${goalsHtml}
+                </div>
+              </div>
+
+              <!-- 3. 待攻坚任务与灵感池 -->
+              <div class="kb-side-card" id="backlogDropZone">
+                <div class="kb-side-head">
+                  <h2 class="kb-side-title">${iconBolt()} <span>待攻坚任务与灵感池</span></h2>
+                  <button id="addBacklogBtn" class="kb-side-action-btn" type="button" data-action="open-add-backlog">+ 添加任务</button>
+                </div>
+                <div class="kb-backlog-list">
+                  ${backlogHtml}
+                </div>
+              </div>
+
+              <!-- 4. 每周复盘总结 -->
+              <button id="openReviewBtn" class="kb-review-card" type="button" data-action="open-review">
+                <div class="kb-review-left">
+                  <span class="kb-review-icon">${iconNote(17)}</span>
+                  <div class="kb-review-text">
+                    <span class="kb-review-heading">每周复盘总结</span>
+                    <span class="kb-review-snippet">${esc(reviewSnippet)}</span>
+                  </div>
+                </div>
+                <span style="color:var(--kb-faint);font-size:16px;font-weight:600;">›</span>
+              </button>
+            </aside>
+          </section>
+        `;
+      }
+
+      // ---------------- Main Render ----------------
+      function render() {
+        hideHoverPopover();
+        const tabBtnToday = document.getElementById('tabBtnToday');
+        const tabBtnWeek = document.getElementById('tabBtnWeek');
+        tabBtnToday.classList.toggle('active', ui.activeTab === 'today');
+        tabBtnToday.setAttribute('aria-selected', String(ui.activeTab === 'today'));
+        tabBtnWeek.classList.toggle('active', ui.activeTab === 'week');
+        tabBtnWeek.setAttribute('aria-selected', String(ui.activeTab === 'week'));
+
+        const main = document.getElementById('mainContent');
+        main.innerHTML = ui.activeTab === 'today' ? renderTabToday() : renderTabWeek();
+      }
+
+      // ---------------- Modal Controllers ----------------
+      function closeAllModals() {
+        hideHoverPopover();
+        document.querySelectorAll('.kb-modal-backdrop').forEach(el => {
+          el.hidden = true;
+        });
+      }
+
+      function populateTaskModalDropdowns(selectedCatId, selectedGoalId) {
+        const catSelect = document.getElementById('taskCategorySelect');
+        catSelect.innerHTML = state.categories.map(c =>
+          `<option value="${esc(c.id)}">${esc(c.name)}</option>`
+        ).join('');
+        catSelect.value = selectedCatId && state.categories.some(c => c.id === selectedCatId)
+          ? selectedCatId
+          : (state.categories[0]?.id || '');
+
+        const goalSelect = document.getElementById('taskGoalSelect');
+        const activeGoals = selectWeekGoals(ui.activeWeekId);
+        const otherGoals = state.goals.filter(g => g.weekId !== ui.activeWeekId);
+        let opts = `<option value="">不关联核心任务</option>`;
+        if (activeGoals.length) {
+          opts += `<optgroup label="当前周 (${ui.activeWeekId})">`;
+          opts += activeGoals.map(g => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join('');
+          opts += `</optgroup>`;
+        }
+        if (otherGoals.length) {
+          opts += `<optgroup label="其他周次">`;
+          opts += otherGoals.map(g => `<option value="${esc(g.id)}">[${esc(g.weekId)}] ${esc(g.title)}</option>`).join('');
+          opts += `</optgroup>`;
+        }
+        goalSelect.innerHTML = opts;
+        goalSelect.value = selectedGoalId || '';
+      }
+
+      function syncTaskModalDateMode() {
+        const dateVal = document.getElementById('taskDateInput').value;
+        const isBacklog = !dateVal;
+        document.getElementById('taskScheduleDetailsRow').style.display = isBacklog ? 'none' : 'grid';
+        document.getElementById('taskStageField').style.display = isBacklog ? 'flex' : 'none';
+        document.getElementById('taskRecurrenceSelect').parentElement.style.display = isBacklog ? 'none' : 'flex';
+        syncCustomWeekdaysVisibility();
+
+        const toggleBtn = document.getElementById('taskBacklogToggleBtn');
+        toggleBtn.textContent = isBacklog ? '设为今天排期' : '放入灵感池';
+        toggleBtn.classList.toggle('active', isBacklog);
+
+        const weekDates = getWeekDates(ui.activeWeekId);
+        document.querySelectorAll('#taskQuickDays .kb-chip-btn').forEach((btn, idx) => {
+          btn.classList.toggle('active', weekDates[idx] === dateVal);
+        });
+      }
+
+      function syncCustomWeekdaysVisibility() {
+        const dateVal = document.getElementById('taskDateInput').value;
+        const freq = document.getElementById('taskRecurrenceSelect').value;
+        document.getElementById('taskCustomWeekdays').hidden = !dateVal || freq !== 'custom';
+      }
+
+      function openTaskModal({ mode, taskId = null, defaultDate = '' }) {
+        hideHoverPopover();
+        const isEdit = mode === 'edit' && taskId;
+        const task = isEdit ? state.tasks.find(t => t.id === taskId) : null;
+        const rule = task ? getRuleForTask(task) : null;
+
+        document.getElementById('taskModalTitle').textContent = isEdit ? '编辑任务' : (defaultDate ? '添加排期任务' : '添加到灵感池');
+        document.getElementById('taskIdInput').value = task ? task.id : '';
+        document.getElementById('taskTitleInput').value = task ? task.title : '';
+        document.getElementById('taskModalParseHint').hidden = true;
+
+        const defaultCat = task
+          ? task.categoryId
+          : (ui.activeCategoryId !== 'all' ? ui.activeCategoryId : (state.categories[0]?.id || ''));
+        populateTaskModalDropdowns(defaultCat, task ? task.goalId : '');
+
+        document.getElementById('taskDateInput').value = task ? (task.date || '') : defaultDate;
+        document.getElementById('taskTimeInput').value = task ? (task.time || '') : (defaultDate ? '10:00' : '');
+        document.getElementById('taskStatusSelect').value = task ? task.status : 'todo';
+        document.getElementById('taskStageSelect').value = task && task.stage ? task.stage : 'idea';
+        document.getElementById('taskPinnedInput').checked = task ? Boolean(task.pinned) : false;
+        document.getElementById('taskRecurrenceSelect').value = rule ? rule.frequency : 'none';
+
+        const activeWeekdays = rule && Array.isArray(rule.weekdays) ? rule.weekdays : [1, 2, 3, 4, 5];
+        document.getElementById('taskCustomWeekdays').innerHTML = WEEKDAYS_MON_FIRST.map(w => `
+          <label class="kb-chip-btn ${activeWeekdays.includes(w.num) ? 'active' : ''}" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" value="${w.num}" ${activeWeekdays.includes(w.num) ? 'checked' : ''} style="accent-color:#fff;" />
+            <span>${w.zh}</span>
+          </label>
+        `).join('');
+
+        document.getElementById('taskDeleteBtn').hidden = !isEdit;
+
+        const weekDates = getWeekDates(ui.activeWeekId);
+        document.getElementById('taskQuickDays').innerHTML = weekDates.map((ymd, idx) => `
+          <button class="kb-chip-btn" type="button" data-quick-date="${esc(ymd)}">${WEEKDAYS_MON_FIRST[idx].zh} ${parseYMD(ymd).d}</button>
+        `).join('');
+
+        syncTaskModalDateMode();
+        document.getElementById('taskModalBackdrop').hidden = false;
+        setTimeout(() => document.getElementById('taskTitleInput').focus(), 20);
+      }
+
+      // Recurring Habits Modal
+      function renderRecurringModal() {
+        const container = document.getElementById('recurringListContainer');
+        const weekDatesSet = new Set(getWeekDates(ui.activeWeekId));
+
+        if (!state.recurringRules.length) {
+          container.innerHTML = `<div class="kb-empty-state" style="padding:18px;">暂无周期打卡规则，可在下方新增（如每日阅读、工作日晨会）。</div>`;
+        } else {
+          container.innerHTML = state.recurringRules.map(rule => {
+            const cat = getCategory(rule.categoryId);
+            const weekInstances = state.tasks.filter(t => t.ruleId === rule.id && t.date && weekDatesSet.has(t.date));
+            const weekDone = weekInstances.filter(t => t.status === 'done').length;
+            return `
+              <div class="kb-cat-row">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                  <span class="kb-legend-swatch" style="background:${cat.color};"></span>
+                  <div style="min-width:0;display:flex;flex-direction:column;">
+                    <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(rule.title)}</span>
+                    <span style="font-size:11px;color:var(--kb-muted);">${FREQ_LABELS[rule.frequency] || '周期'} · ${rule.time || '全天'} · 当周打卡 ${weekDone}/${weekInstances.length}</span>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                  <button class="kb-btn kb-btn-sm" type="button" data-toggle-rule-id="${esc(rule.id)}">${rule.active ? '暂停' : '启用'}</button>
+                  <button class="kb-btn kb-btn-sm kb-btn-danger" type="button" data-delete-rule-id="${esc(rule.id)}">删除</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const catSel = document.getElementById('newRuleCategorySelect');
+        catSel.innerHTML = state.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+      }
+
+      function openRecurringModal() {
+        hideHoverPopover();
+        renderRecurringModal();
+        document.getElementById('recurringModalBackdrop').hidden = false;
+      }
+
+      let activeScheduleTaskId = null;
+      function openScheduleModal(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        activeScheduleTaskId = taskId;
+        document.getElementById('scheduleTaskPreview').textContent = task.title;
+        const weekDates = getWeekDates(ui.activeWeekId);
+        document.getElementById('scheduleDayButtons').innerHTML = weekDates.map((ymd, idx) => `
+          <button class="kb-btn" type="button" data-pick-schedule-date="${esc(ymd)}" style="text-align:left;font-size:12.5px;">
+            ${WEEKDAYS_MON_FIRST[idx].zh} (${formatMonthDayDot(ymd)})
+          </button>
+        `).join('');
+        document.getElementById('scheduleModalBackdrop').hidden = false;
+      }
+
+      let selectedNewCatColor = SWATCH_COLORS[4];
+      function renderCategoryManagerModal() {
+        const container = document.getElementById('categoryListContainer');
+        container.innerHTML = state.categories.map(cat => `
+          <div class="kb-cat-row">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="kb-legend-swatch" style="background:${cat.color};"></span>
+              <span style="font-weight:600;">${esc(cat.name)}</span>
+              ${cat.builtin ? `<span style="font-size:11px;color:var(--kb-faint);">内置</span>` : ''}
+            </div>
+            ${!cat.builtin
+              ? `<button class="kb-btn kb-btn-sm kb-btn-danger" type="button" data-delete-cat-id="${esc(cat.id)}">删除</button>`
+              : `<span style="font-size:11px;color:var(--kb-faint);">保留</span>`}
+          </div>
+        `).join('');
+
+        document.getElementById('categoryColorSwatches').innerHTML = SWATCH_COLORS.map(color => `
+          <button
+            class="kb-swatch ${color === selectedNewCatColor ? 'selected' : ''}"
+            type="button"
+            style="background:${color};"
+            data-swatch-color="${color}"
+            aria-label="选择颜色 ${color}"
+          ></button>
+        `).join('');
+      }
+
+      function openCategoryModal() {
+        document.getElementById('newCategoryNameInput').value = '';
+        renderCategoryManagerModal();
+        document.getElementById('categoryModalBackdrop').hidden = false;
+        setTimeout(() => document.getElementById('newCategoryNameInput').focus(), 20);
+      }
+
+      function openGoalModal(goalId = null) {
+        const isEdit = Boolean(goalId);
+        const goal = isEdit ? state.goals.find(g => g.id === goalId) : null;
+        document.getElementById('goalModalTitle').textContent = isEdit ? '编辑本周核心任务' : '添加本周核心任务 (Key Focus)';
+        document.getElementById('goalIdInput').value = goal ? goal.id : '';
+        document.getElementById('goalTitleInput').value = goal ? goal.title : '';
+
+        const catSel = document.getElementById('goalCategorySelect');
+        catSel.innerHTML = state.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+        catSel.value = goal ? goal.categoryId : (state.categories[0]?.id || '');
+
+        document.getElementById('goalWeekDisplay').value = goal ? goal.weekId : ui.activeWeekId;
+        document.getElementById('goalDeleteBtn').hidden = !isEdit;
+
+        const previewEl = document.getElementById('goalLinkedPreview');
+        if (goal) {
+          const prog = selectGoalProgress(goal.id);
+          previewEl.hidden = false;
+          previewEl.innerHTML = `
+            <div style="font-weight:700;">进度由关联任务实时计算：${prog.done}/${prog.total} 已完成 (${prog.pct}%)</div>
+            ${prog.linked.length
+              ? `<div style="display:flex;flex-direction:column;gap:4px;">${prog.linked.map(t =>
+                  `<div style="color:${t.status === 'done' ? 'var(--kb-muted)' : 'var(--kb-text)'};">${t.status === 'done' ? '☑' : '☐'} ${esc(t.title)} <span style="color:var(--kb-faint);">(${t.date || '灵感池'})</span></div>`
+                ).join('')}</div>`
+              : `<div style="color:var(--kb-muted);">暂无关联任务，请在编辑任务时选择此核心任务。</div>`}
+          `;
+        } else {
+          previewEl.hidden = true;
+        }
+
+        document.getElementById('goalModalBackdrop').hidden = false;
+        setTimeout(() => document.getElementById('goalTitleInput').focus(), 20);
+      }
+
+      function buildReviewTemplate(weekId) {
+        const meta = parseWeekLabel(weekId);
+        const stats = selectWeekStats(weekId);
+        const goals = selectWeekGoals(weekId);
+        const goalLines = goals.map(g => {
+          const p = selectGoalProgress(g.id);
+          return `- ${g.title}：${p.pct}% (${p.done}/${p.total})`;
+        }).join('\n');
+
+        return [
+          `# ${meta.year}年第${meta.weekNo}周复盘 (${meta.rangeLabel})`,
+          ``,
+          `## 1. 本周数据概览`,
+          `- 总任务数：${stats.totalCount} | 已完成：${stats.doneCount} | 进行中：${stats.doingCount} | 待办：${stats.todoCount}`,
+          `- 总体完成率：${stats.completionRate}%`,
+          ``,
+          `## 2. 核心任务进度 (Key Focus)`,
+          goalLines || '- 本周暂未设定核心任务',
+          ``,
+          `## 3. 本周最大收获`,
+          `- `,
+          ``,
+          `## 4. 卡点与改进方向`,
+          `- `,
+          ``,
+          `## 5. 下周重点规划`,
+          `- `
+        ].join('\n');
+      }
+
+      function renderReviewModal(weekId) {
+        ui.reviewWeekId = weekId;
+        const meta = parseWeekLabel(weekId);
+        ensureRecurringTasksForDates(meta.dates);
+        const stats = selectWeekStats(weekId);
+        const goals = selectWeekGoals(weekId);
+        const existing = state.weeklyReviews[weekId];
+
+        document.getElementById('reviewModalTitle').textContent = `每周复盘总结 · ${meta.year}年第${meta.weekNo}周`;
+        document.getElementById('reviewCurrWeekBtn').classList.toggle('is-away', weekId !== currentWeekId);
+        document.getElementById('reviewSnapshot').innerHTML = `
+          <div class="kb-snapshot-stats">
+            <span>📅 ${meta.rangeLabel}</span>
+            <span style="color:var(--kb-blue);">${stats.doneCount}/${stats.totalCount} 已完成 · ${stats.completionRate}%</span>
+            <span>进行中 ${stats.doingCount}</span>
+            <span>待办 ${stats.todoCount}</span>
+          </div>
+          ${goals.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;">
+            ${goals.map(g => {
+              const p = selectGoalProgress(g.id);
+              return `<span class="kb-goal-chip" style="max-width:none;">🎯 ${esc(g.title)} <strong>${p.pct}%</strong></span>`;
+            }).join('')}
+          </div>` : ''}
+        `;
+
+        document.getElementById('reviewContentInput').value = existing ? existing.content : '';
+        document.getElementById('reviewSavedMeta').textContent = existing && existing.updatedAt
+          ? `上次保存：${new Date(existing.updatedAt).toLocaleString('zh-CN')}`
+          : '尚未保存复盘记录';
+      }
+
+      function openReviewModal(weekId = ui.activeWeekId) {
+        hideHoverPopover();
+        renderReviewModal(weekId);
+        document.getElementById('reviewModalBackdrop').hidden = false;
+        setTimeout(() => document.getElementById('reviewContentInput').focus(), 20);
+      }
+
+      function openShortcutsModal() {
+        hideHoverPopover();
+        document.getElementById('shortcutsModalBackdrop').hidden = false;
+      }
+
+      // ---------------- Top Bar & Utility Events ----------------
+      document.getElementById('tabBtnToday').addEventListener('click', () => {
+        ui.activeTab = 'today';
+        render();
+      });
+
+      document.getElementById('tabBtnWeek').addEventListener('click', () => {
+        ui.activeTab = 'week';
+        ui.activeWeekId = getISOWeekInfo(ui.selectedDate).weekId;
+        render();
+      });
+
+      document.getElementById('shortcutsBtn').addEventListener('click', openShortcutsModal);
+      document.getElementById('shortcutsModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('shortcutsModalDone').addEventListener('click', closeAllModals);
+
+      function applyTheme(dark) {
+        document.body.classList.toggle('dark-mode', dark);
+        document.getElementById('themeToggleBtn').textContent = dark ? '☀️ 浅色' : '🌙 深色';
+      }
+      applyTheme(safeStorageGet(THEME_KEY) === 'dark');
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const nextDark = !document.body.classList.contains('dark-mode');
+        applyTheme(nextDark);
+        safeStorageSet(THEME_KEY, nextDark ? 'dark' : 'light');
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', async () => {
+        const payload = JSON.stringify({ exportedAt: new Date().toISOString(), ...state }, null, 2);
+        try {
+          const blob = new Blob([payload], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `task-kanban-backup-${ui.activeWeekId}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('数据备份已导出');
+        } catch {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(payload);
+              showToast('当前环境限制文件下载，已将备份 JSON 复制到剪贴板');
+              return;
+            }
+          } catch {}
+          showToast('当前预览环境不支持直接下载文件，请下载本地 HTML 后导出');
+        }
+      });
+
+      document.getElementById('importBtn').addEventListener('click', () => {
+        document.getElementById('importFileInput').click();
+      });
+
+      document.getElementById('importFileInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.tasks)) {
+              throw new Error('Invalid format');
+            }
+            state = {
+              categories: parsed.categories,
+              goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+              tasks: parsed.tasks,
+              recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
+              weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {}
+            };
+            persistState();
+            render();
+            showToast('数据导入成功');
+          } catch {
+            showToast('导入失败：JSON 格式无效');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      let resetArmed = false;
+      let resetArmTimer = null;
+      const resetBtnEl = document.getElementById('resetBtn');
+      function disarmResetBtn() {
+        resetArmed = false;
+        clearTimeout(resetArmTimer);
+        resetBtnEl.textContent = '重置';
+        resetBtnEl.classList.remove('kb-btn-danger');
+      }
+
+      resetBtnEl.addEventListener('click', () => {
+        if (!resetArmed) {
+          resetArmed = true;
+          resetBtnEl.textContent = '确认重置？';
+          resetBtnEl.classList.add('kb-btn-danger');
+          showToast('再点一次「确认重置？」恢复初始示例数据');
+          clearTimeout(resetArmTimer);
+          resetArmTimer = setTimeout(disarmResetBtn, 4000);
+          return;
+        }
+        disarmResetBtn();
+        state = createSeedState();
+        ui.selectedDate = DEFAULT_TODAY;
+        ui.activeWeekId = currentWeekId;
+        ui.activeCategoryId = 'all';
+        ui.rolloverBannerDismissed = false;
+        ui.rolloverExpanded = false;
+        persistState();
+        render();
+        showToast('已恢复初始示例数据');
+      });
+
+      // ---------------- Main Content Delegated Events ----------------
+      const mainContentEl = document.getElementById('mainContent');
+
+      mainContentEl.addEventListener('click', e => {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const action = target.dataset.action;
+        const id = target.dataset.id;
+
+        switch (action) {
+          case 'toggle-done':
+            e.stopPropagation();
+            toggleTaskDone(id);
+            break;
+          case 'cycle-doing':
+            e.stopPropagation();
+            cycleTaskDoing(id);
+            break;
+          case 'toggle-focus':
+            e.stopPropagation();
+            toggleTaskFocus(id);
+            break;
+          case 'edit-task':
+            openTaskModal({ mode: 'edit', taskId: id });
+            break;
+          case 'open-add-task':
+            openTaskModal({ mode: 'create', defaultDate: target.dataset.date || ui.selectedDate });
+            break;
+          case 'open-add-backlog':
+            openTaskModal({ mode: 'create', defaultDate: '' });
+            break;
+          case 'submit-quick-add': {
+            const inputEl = document.getElementById('quickAddInput');
+            if (inputEl) {
+              const fallback = ui.activeTab === 'today' ? ui.selectedDate : DEFAULT_TODAY;
+              submitSmartQuickAdd(inputEl.value, fallback);
+            }
+            break;
+          }
+          case 'rollover-one':
+            e.stopPropagation();
+            rolloverTaskToToday(id);
+            break;
+          case 'rollover-all':
+            rolloverAllOverdueToToday();
+            break;
+          case 'toggle-rollover-detail':
+            ui.rolloverExpanded = !ui.rolloverExpanded;
+            render();
+            break;
+          case 'dismiss-rollover':
+            ui.rolloverBannerDismissed = true;
+            render();
+            break;
+          case 'reopen-rollover':
+            ui.rolloverBannerDismissed = false;
+            ui.rolloverExpanded = true;
+            render();
+            break;
+          case 'open-recurring':
+            openRecurringModal();
+            break;
+          case 'prev-day':
+            ui.selectedDate = addDaysYMD(ui.selectedDate, -1);
+            ui.activeWeekId = getISOWeekInfo(ui.selectedDate).weekId;
+            render();
+            break;
+          case 'next-day':
+            ui.selectedDate = addDaysYMD(ui.selectedDate, 1);
+            ui.activeWeekId = getISOWeekInfo(ui.selectedDate).weekId;
+            render();
+            break;
+          case 'go-today':
+            ui.selectedDate = DEFAULT_TODAY;
+            ui.activeWeekId = currentWeekId;
+            render();
+            showToast('已回到今天 (12月14日)');
+            break;
+          case 'prev-week':
+            ui.activeWeekId = shiftWeekId(ui.activeWeekId, -1);
+            render();
+            break;
+          case 'next-week':
+            ui.activeWeekId = shiftWeekId(ui.activeWeekId, 1);
+            render();
+            break;
+          case 'curr-week':
+            ui.activeWeekId = currentWeekId;
+            render();
+            showToast('已回到第51周 (本周)');
+            break;
+          case 'filter-cat':
+            ui.activeCategoryId = target.dataset.catId || 'all';
+            render();
+            break;
+          case 'open-cat-modal':
+            openCategoryModal();
+            break;
+          case 'toggle-sidebar':
+            ui.sidebarCollapsed = !ui.sidebarCollapsed;
+            render();
+            break;
+          case 'toggle-sidebar-focus-backlog':
+            ui.sidebarCollapsed = false;
+            render();
+            setTimeout(() => document.getElementById('backlogDropZone')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+            break;
+          case 'toggle-weekend-mode':
+            ui.weekendMerged = !ui.weekendMerged;
+            render();
+            showToast(ui.weekendMerged ? '周末列已合并显示' : '已切换为周末缩窄分列');
+            break;
+          case 'jump-to-day-tab':
+            ui.selectedDate = target.dataset.date;
+            ui.activeTab = 'today';
+            render();
+            break;
+          case 'open-add-goal':
+            openGoalModal(null);
+            break;
+          case 'edit-goal':
+            openGoalModal(id);
+            break;
+          case 'cycle-stage':
+            e.stopPropagation();
+            cycleBacklogStage(id);
+            break;
+          case 'open-schedule':
+            e.stopPropagation();
+            openScheduleModal(id);
+            break;
+          case 'open-review':
+            openReviewModal(ui.activeWeekId);
+            break;
+        }
+      });
+
+      // Live Quick Input Preview & Enter Submit
+      mainContentEl.addEventListener('input', e => {
+        if (e.target.id !== 'quickAddInput') return;
+        const previewEl = document.getElementById('quickParsePreview');
+        if (!previewEl) return;
+        const fallback = ui.activeTab === 'today' ? ui.selectedDate : DEFAULT_TODAY;
+        updateQuickParsePreview(e.target, previewEl, fallback);
+      });
+
+      mainContentEl.addEventListener('keydown', e => {
+        if (e.target.id === 'quickAddInput' && e.key === 'Enter') {
+          e.preventDefault();
+          const fallback = ui.activeTab === 'today' ? ui.selectedDate : DEFAULT_TODAY;
+          submitSmartQuickAdd(e.target.value, fallback);
+        }
+      });
+
+      // Hover Popover for Board Cards
+      mainContentEl.addEventListener('mouseover', e => {
+        if (ui.dragTaskId) return;
+        const card = e.target.closest('[data-hover-task-id]');
+        if (!card) return;
+        if (card.contains(e.relatedTarget)) return;
+        showHoverPopover(card, card.dataset.hoverTaskId);
+      });
+
+      mainContentEl.addEventListener('mouseout', e => {
+        const card = e.target.closest('[data-hover-task-id]');
+        if (!card) return;
+        if (card.contains(e.relatedTarget)) return;
+        hideHoverPopover();
+      });
+
+      window.addEventListener('scroll', hideHoverPopover, true);
+
+      // ---------------- HTML5 Drag and Drop (Cross-Day, Backlog <-> Days) ----------------
+      mainContentEl.addEventListener('dragstart', e => {
+        const card = e.target.closest('[data-drag-task-id]');
+        if (!card) return;
+        hideHoverPopover();
+        ui.dragTaskId = card.dataset.dragTaskId;
+        card.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', ui.dragTaskId);
+        }
+      });
+
+      mainContentEl.addEventListener('dragend', () => {
+        ui.dragTaskId = null;
+        document.querySelectorAll('.dragging, .drag-over').forEach(el => {
+          el.classList.remove('dragging', 'drag-over');
+        });
+      });
+
+      mainContentEl.addEventListener('dragover', e => {
+        const subDrop = e.target.closest('[data-drop-col-date]');
+        const backlog = e.target.closest('#backlogDropZone');
+        if (subDrop || backlog) {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+          if (subDrop) {
+            const container = subDrop.closest('.kb-weekend-sub') || subDrop.closest('.kb-day-col') || subDrop;
+            container.classList.add('drag-over');
+          } else if (backlog) {
+            backlog.classList.add('drag-over');
+          }
+        }
+      });
+
+      mainContentEl.addEventListener('dragleave', e => {
+        const container = e.target.closest('.kb-weekend-sub, .kb-day-col, #backlogDropZone');
+        if (container && !container.contains(e.relatedTarget)) {
+          container.classList.remove('drag-over');
+        }
+      });
+
+      mainContentEl.addEventListener('drop', e => {
+        const taskId = ui.dragTaskId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+        if (!taskId) return;
+
+        const targetCard = e.target.closest('[data-drop-date]');
+        const col = e.target.closest('[data-drop-col-date]');
+        const backlog = e.target.closest('#backlogDropZone');
+
+        if (targetCard) {
+          e.preventDefault();
+          const dropDate = targetCard.dataset.dropDate;
+          const dropOrder = Number(targetCard.dataset.dropOrder || 1);
+          scheduleTaskToDate(taskId, dropDate, dropOrder - 0.5);
+        } else if (col) {
+          e.preventDefault();
+          scheduleTaskToDate(taskId, col.dataset.dropColDate);
+        } else if (backlog) {
+          e.preventDefault();
+          moveTaskToBacklog(taskId);
+        }
+      });
+
+      // ---------------- Global Keyboard Shortcuts ----------------
+      let pendingQuickFocus = false;
+      let pendingModalOpen = false;
+
+      window.addEventListener('blur', () => {
+        pendingQuickFocus = false;
+        pendingModalOpen = false;
+      });
+
+      document.addEventListener('keyup', e => {
+        if (pendingQuickFocus && e.key.toLowerCase() === 'n') {
+          pendingQuickFocus = false;
+          const q = document.getElementById('quickAddInput');
+          if (q) q.focus();
+        } else if (pendingModalOpen && e.key.toLowerCase() === 'n') {
+          pendingModalOpen = false;
+          openTaskModal({ mode: 'create', defaultDate: ui.activeTab === 'today' ? ui.selectedDate : DEFAULT_TODAY });
+        }
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          pendingQuickFocus = false;
+          pendingModalOpen = false;
+          closeAllModals();
+          return;
+        }
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const anyModalOpen = Array.from(document.querySelectorAll('.kb-modal-backdrop')).some(el => !el.hidden);
+        if (anyModalOpen) return;
+
+        if (e.key === 'n') {
+          e.preventDefault();
+          pendingQuickFocus = true;
+        } else if (e.key === 'N') {
+          e.preventDefault();
+          pendingModalOpen = true;
+        } else if (e.key === '1') {
+          e.preventDefault();
+          ui.activeTab = 'today';
+          render();
+        } else if (e.key === '2') {
+          e.preventDefault();
+          ui.activeTab = 'week';
+          ui.activeWeekId = getISOWeekInfo(ui.selectedDate).weekId;
+          render();
+        } else if (e.key === '[') {
+          e.preventDefault();
+          if (ui.activeTab === 'today') {
+            ui.selectedDate = addDaysYMD(ui.selectedDate, -1);
+            ui.activeWeekId = getISOWeekInfo(ui.selectedDate).weekId;
+          } else {
+            ui.activeWeekId = shiftWeekId(ui.activeWeekId, -1);
+          }
+          render();
+        } else if (e.key === ']') {
+          e.preventDefault();
+          if (ui.activeTab === 'today') {
+            ui.selectedDate = addDaysYMD(ui.selectedDate, 1);
+            ui.activeWeekId = getISOWeekInfo(ui.selectedDate).weekId;
+          } else {
+            ui.activeWeekId = shiftWeekId(ui.activeWeekId, 1);
+          }
+          render();
+        } else if (e.key.toLowerCase() === 't') {
+          e.preventDefault();
+          ui.selectedDate = DEFAULT_TODAY;
+          ui.activeWeekId = currentWeekId;
+          render();
+          showToast(ui.activeTab === 'today' ? '已回到今天' : '已回到本周');
+        } else if (e.key.toLowerCase() === 'b' && ui.activeTab === 'week') {
+          e.preventDefault();
+          ui.sidebarCollapsed = !ui.sidebarCollapsed;
+          render();
+        } else if (e.key.toLowerCase() === 'w' && ui.activeTab === 'week') {
+          e.preventDefault();
+          ui.weekendMerged = !ui.weekendMerged;
+          render();
+        } else if (e.key.toLowerCase() === 'r') {
+          e.preventDefault();
+          openReviewModal(ui.activeWeekId);
+        } else if (e.key === '?') {
+          e.preventDefault();
+          openShortcutsModal();
+        }
+      });
+
+      // ---------------- Modal Event Bindings ----------------
+      document.querySelectorAll('.kb-modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', e => {
+          if (e.target === backdrop) closeAllModals();
+        });
+      });
+
+      // Task Modal events
+      document.getElementById('taskModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('taskCancelBtn').addEventListener('click', closeAllModals);
+      document.getElementById('taskDateInput').addEventListener('input', syncTaskModalDateMode);
+      document.getElementById('taskRecurrenceSelect').addEventListener('change', syncCustomWeekdaysVisibility);
+
+      document.getElementById('taskCustomWeekdays').addEventListener('change', e => {
+        const label = e.target.closest('label');
+        if (label) label.classList.toggle('active', e.target.checked);
+      });
+
+      document.getElementById('taskTitleInput').addEventListener('input', e => {
+        const isCreating = !document.getElementById('taskIdInput').value;
+        const hintEl = document.getElementById('taskModalParseHint');
+        const val = e.target.value;
+        if (!isCreating || (!val.includes('#') && !/\d{1,2}[:：]\d{2}/.test(val) && !val.includes('!'))) {
+          hintEl.hidden = true;
+          return;
+        }
+        const parsed = parseSmartTaskInput(val, document.getElementById('taskDateInput').value || DEFAULT_TODAY);
+        hintEl.innerHTML = `<span style="color:var(--kb-muted);">提交时将自动解析：</span><span class="kb-parse-tag">${esc(parsed.categoryName)}</span>${parsed.time ? `<span class="kb-parse-tag">${esc(parsed.time)}</span>` : ''}${parsed.pinned ? `<span class="kb-parse-tag">★ 重点</span>` : ''}<span class="kb-parse-tag">${esc(parsed.title || val)}</span>`;
+        hintEl.hidden = false;
+      });
+
+      document.getElementById('taskBacklogToggleBtn').addEventListener('click', () => {
+        const input = document.getElementById('taskDateInput');
+        input.value = input.value ? '' : ui.selectedDate;
+        syncTaskModalDateMode();
+      });
+
+      document.getElementById('taskQuickDays').addEventListener('click', e => {
+        const btn = e.target.closest('[data-quick-date]');
+        if (!btn) return;
+        document.getElementById('taskDateInput').value = btn.dataset.quickDate;
+        if (!document.getElementById('taskTimeInput').value) {
+          document.getElementById('taskTimeInput').value = '10:00';
+        }
+        syncTaskModalDateMode();
+      });
+
+      document.getElementById('taskForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('taskIdInput').value;
+        let rawTitle = document.getElementById('taskTitleInput').value.trim();
+        if (!rawTitle) return;
+
+        let categoryId = document.getElementById('taskCategorySelect').value;
+        const goalId = document.getElementById('taskGoalSelect').value;
+        let date = document.getElementById('taskDateInput').value.trim();
+        let time = date ? document.getElementById('taskTimeInput').value.trim() : '';
+        const status = date ? document.getElementById('taskStatusSelect').value : 'todo';
+        const stage = !date ? document.getElementById('taskStageSelect').value : undefined;
+        let pinned = document.getElementById('taskPinnedInput').checked;
+        let frequency = date ? document.getElementById('taskRecurrenceSelect').value : 'none';
+        const customWeekdays = Array.from(document.querySelectorAll('#taskCustomWeekdays input:checked')).map(i => Number(i.value));
+
+        if (!id && (rawTitle.includes('#') || /\d{1,2}[:：]\d{2}/.test(rawTitle) || rawTitle.includes('!'))) {
+          const parsed = parseSmartTaskInput(rawTitle, date || DEFAULT_TODAY);
+          if (parsed.title) rawTitle = parsed.title;
+          if (parsed.hasCategoryTag) categoryId = parsed.categoryId;
+          if (parsed.toBacklog) date = '';
+          else if (parsed.hasDateToken) date = parsed.date;
+          if (parsed.time) time = parsed.time;
+          if (parsed.pinned) pinned = true;
+          if (parsed.frequency !== 'none') frequency = parsed.frequency;
+        }
+
+        if (id) {
+          const task = state.tasks.find(t => t.id === id);
+          if (task) {
+            task.title = rawTitle;
+            task.categoryId = categoryId;
+            task.goalId = goalId;
+            task.date = date;
+            task.time = time;
+            task.status = status;
+            task.pinned = pinned;
+            if (stage) task.stage = stage;
+            else delete task.stage;
+            if (status === 'done' && !task.doneAt) task.doneAt = new Date().toISOString();
+            if (status !== 'done') delete task.doneAt;
+
+            // Update or attach recurring rule
+            if (date && frequency !== 'none') {
+              const existingRule = getRuleForTask(task);
+              if (existingRule) {
+                existingRule.title = rawTitle;
+                existingRule.categoryId = categoryId;
+                existingRule.goalId = goalId;
+                existingRule.time = time;
+                existingRule.frequency = frequency;
+                existingRule.weekdays = customWeekdays.length ? customWeekdays : [1,2,3,4,5];
+              } else {
+                const newRule = {
+                  id: generateId('rule'),
+                  title: rawTitle,
+                  categoryId,
+                  goalId,
+                  time,
+                  frequency,
+                  weekdays: customWeekdays.length ? customWeekdays : [1,2,3,4,5],
+                  startDate: date,
+                  active: true,
+                  skipDates: []
+                };
+                state.recurringRules.push(newRule);
+                task.ruleId = newRule.id;
+              }
+            } else if (task.ruleId && frequency === 'none') {
+              delete task.ruleId;
+            }
+          }
+          showToast('任务已更新');
+        } else {
+          if (date && frequency !== 'none') {
+            const newRule = {
+              id: generateId('rule'),
+              title: rawTitle,
+              categoryId,
+              goalId,
+              time,
+              frequency,
+              weekdays: customWeekdays.length ? customWeekdays : [1,2,3,4,5],
+              startDate: date,
+              active: true,
+              skipDates: []
+            };
+            state.recurringRules.push(newRule);
+            ensureRecurringTasksForDates([date, ...getWeekDates(getISOWeekInfo(date).weekId)]);
+            if (pinned) {
+              const inst = state.tasks.find(t => t.ruleId === newRule.id && t.date === date);
+              if (inst) inst.pinned = true;
+            }
+            showToast(`已创建周期打卡任务 (${FREQ_LABELS[frequency]})`);
+          } else {
+            const maxOrder = state.tasks
+              .filter(t => (t.date || '') === date)
+              .reduce((m, t) => Math.max(m, t.order || 0), 0);
+            state.tasks.push({
+              id: generateId('t'),
+              title: rawTitle,
+              categoryId,
+              goalId,
+              date,
+              time,
+              status,
+              ...(stage ? { stage } : {}),
+              pinned,
+              ...(status === 'done' ? { doneAt: new Date().toISOString() } : {}),
+              order: maxOrder + 1
+            });
+            showToast(date ? '任务已添加' : '已加入灵感池');
+          }
+        }
+
+        if (date) {
+          ui.selectedDate = date;
+          ui.activeWeekId = getISOWeekInfo(date).weekId;
+        }
+        persistState();
+        closeAllModals();
+        render();
+      });
+
+      document.getElementById('taskDeleteBtn').addEventListener('click', () => {
+        const id = document.getElementById('taskIdInput').value;
+        if (!id) return;
+        const task = state.tasks.find(t => t.id === id);
+        if (task && task.ruleId && task.date) {
+          const rule = getRuleForTask(task);
+          if (rule) {
+            rule.skipDates = Array.isArray(rule.skipDates) ? rule.skipDates : [];
+            if (!rule.skipDates.includes(task.date)) rule.skipDates.push(task.date);
+          }
+        }
+        state.tasks = state.tasks.filter(t => t.id !== id);
+        persistState();
+        closeAllModals();
+        render();
+        showToast('任务已删除');
+      });
+
+      // Recurring Modal events
+      document.getElementById('recurringModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('recurringDoneBtn').addEventListener('click', closeAllModals);
+
+      document.getElementById('recurringListContainer').addEventListener('click', e => {
+        const toggleBtn = e.target.closest('[data-toggle-rule-id]');
+        if (toggleBtn) {
+          const r = state.recurringRules.find(item => item.id === toggleBtn.dataset.toggleRuleId);
+          if (r) {
+            r.active = !r.active;
+            persistState();
+            renderRecurringModal();
+            render();
+            showToast(r.active ? '周期规则已启用' : '周期规则已暂停');
+          }
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-rule-id]');
+        if (delBtn) {
+          const rid = delBtn.dataset.deleteRuleId;
+          state.recurringRules = state.recurringRules.filter(r => r.id !== rid);
+          state.tasks.forEach(t => { if (t.ruleId === rid) delete t.ruleId; });
+          persistState();
+          renderRecurringModal();
+          render();
+          showToast('周期规则已删除');
+        }
+      });
+
+      document.getElementById('recurringAddForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('newRuleTitleInput').value.trim();
+        if (!title) return;
+        const categoryId = document.getElementById('newRuleCategorySelect').value;
+        const frequency = document.getElementById('newRuleFreqSelect').value;
+        const time = document.getElementById('newRuleTimeInput').value || '21:00';
+        state.recurringRules.push({
+          id: generateId('rule'),
+          title,
+          categoryId,
+          goalId: '',
+          time,
+          frequency,
+          weekdays: frequency === 'weekdays' ? [1,2,3,4,5] : (frequency === 'weekends' ? [6,7] : [1,2,3,4,5,6,7]),
+          startDate: DEFAULT_TODAY,
+          active: true,
+          skipDates: []
+        });
+        document.getElementById('newRuleTitleInput').value = '';
+        ensureRecurringTasksForDates(getWeekDates(ui.activeWeekId));
+        persistState();
+        renderRecurringModal();
+        render();
+        showToast(`已添加周期规则「${title}」`);
+      });
+
+      // Schedule Quick Modal
+      document.getElementById('scheduleModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('scheduleDayButtons').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pick-schedule-date]');
+        if (!btn || !activeScheduleTaskId) return;
+        scheduleTaskToDate(activeScheduleTaskId, btn.dataset.pickScheduleDate);
+        activeScheduleTaskId = null;
+        closeAllModals();
+      });
+
+      // Category Manager Modal
+      document.getElementById('categoryModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('categoryDoneBtn').addEventListener('click', closeAllModals);
+
+      document.getElementById('categoryColorSwatches').addEventListener('click', e => {
+        const sw = e.target.closest('[data-swatch-color]');
+        if (!sw) return;
+        selectedNewCatColor = sw.dataset.swatchColor;
+        renderCategoryManagerModal();
+      });
+
+      document.getElementById('categoryListContainer').addEventListener('click', e => {
+        const btn = e.target.closest('[data-delete-cat-id]');
+        if (!btn) return;
+        const delId = btn.dataset.deleteCatId;
+        const fallbackId = state.categories[0]?.id || '';
+        state.categories = state.categories.filter(c => c.id !== delId);
+        state.tasks.forEach(t => { if (t.categoryId === delId) t.categoryId = fallbackId; });
+        state.goals.forEach(g => { if (g.categoryId === delId) g.categoryId = fallbackId; });
+        state.recurringRules.forEach(r => { if (r.categoryId === delId) r.categoryId = fallbackId; });
+        if (ui.activeCategoryId === delId) ui.activeCategoryId = 'all';
+        persistState();
+        renderCategoryManagerModal();
+        render();
+        showToast('自定义分类已删除');
+      });
+
+      document.getElementById('categoryAddForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('newCategoryNameInput').value.trim();
+        if (!name) return;
+        const maxOrder = state.categories.reduce((m, c) => Math.max(m, c.order || 0), 0);
+        state.categories.push({
+          id: generateId('cat'),
+          name,
+          color: selectedNewCatColor,
+          order: maxOrder + 1,
+          builtin: false
+        });
+        document.getElementById('newCategoryNameInput').value = '';
+        persistState();
+        renderCategoryManagerModal();
+        render();
+        showToast(`已添加分类「${name}」`);
+      });
+
+      // Goal Modal
+      document.getElementById('goalModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('goalCancelBtn').addEventListener('click', closeAllModals);
+
+      document.getElementById('goalForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('goalIdInput').value;
+        const title = document.getElementById('goalTitleInput').value.trim();
+        const categoryId = document.getElementById('goalCategorySelect').value;
+        const weekId = document.getElementById('goalWeekDisplay').value || ui.activeWeekId;
+        if (!title) return;
+
+        if (id) {
+          const g = state.goals.find(item => item.id === id);
+          if (g) {
+            g.title = title;
+            g.categoryId = categoryId;
+          }
+          showToast('核心任务已更新');
+        } else {
+          const maxOrder = state.goals.filter(g => g.weekId === weekId).reduce((m, g) => Math.max(m, g.order || 0), 0);
+          state.goals.push({
+            id: generateId('goal'),
+            title,
+            weekId,
+            categoryId,
+            order: maxOrder + 1
+          });
+          showToast('核心任务已添加');
+        }
+        persistState();
+        closeAllModals();
+        render();
+      });
+
+      document.getElementById('goalDeleteBtn').addEventListener('click', () => {
+        const id = document.getElementById('goalIdInput').value;
+        if (!id) return;
+        state.goals = state.goals.filter(g => g.id !== id);
+        state.tasks.forEach(t => { if (t.goalId === id) t.goalId = ''; });
+        persistState();
+        closeAllModals();
+        render();
+        showToast('核心任务已删除');
+      });
+
+      // Weekly Review Modal (including history week switchers)
+      document.getElementById('reviewModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('reviewCancelBtn').addEventListener('click', closeAllModals);
+
+      document.getElementById('reviewPrevWeekBtn').addEventListener('click', () => {
+        renderReviewModal(shiftWeekId(ui.reviewWeekId, -1));
+      });
+      document.getElementById('reviewCurrWeekBtn').addEventListener('click', () => {
+        renderReviewModal(currentWeekId);
+      });
+      document.getElementById('reviewNextWeekBtn').addEventListener('click', () => {
+        renderReviewModal(shiftWeekId(ui.reviewWeekId, 1));
+      });
+
+      document.getElementById('insertReviewTemplateBtn').addEventListener('click', () => {
+        const textarea = document.getElementById('reviewContentInput');
+        const tpl = buildReviewTemplate(ui.reviewWeekId);
+        textarea.value = textarea.value.trim() ? `${tpl}\n\n---\n${textarea.value}` : tpl;
+        textarea.focus();
+      });
+
+      document.getElementById('reviewForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const content = document.getElementById('reviewContentInput').value;
+        const targetWeek = ui.reviewWeekId || ui.activeWeekId;
+        const existing = state.weeklyReviews[targetWeek];
+        const nowIso = new Date().toISOString();
+        state.weeklyReviews[targetWeek] = {
+          weekId: targetWeek,
+          content,
+          createdAt: existing ? existing.createdAt : nowIso,
+          updatedAt: nowIso
+        };
+        persistState();
+        closeAllModals();
+        render();
+        showToast(`${targetWeek} 复盘已保存`);
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>
