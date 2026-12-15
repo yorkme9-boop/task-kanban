@@ -4,8 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="macOS 风格个人任务看板：今日打卡、本周看板、周期打卡、逾期顺延提醒、智能快捷键录入、核心目标追踪与每周复盘闭环。" />
-  <title>个人任务看板 · 今日打卡 & 本周规划</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%231677FF'/><path d='M7 12.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <title>个人任务看板</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="个人任务看板" />
+  <meta name="application-name" content="个人任务看板" />
+  <meta name="theme-color" content="#F7F8FA" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2" />
+  <link rel="manifest" href="manifest.webmanifest?v=2" />
+  <link rel="alternate icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0%25' stop-color='%232B7FFF'/><stop offset='100%25' stop-color='%23135CE0'/></linearGradient></defs><rect width='32' height='32' rx='7.5' fill='url(%23g)'/><circle cx='16' cy='14.2' r='8.6' fill='none' stroke='white' stroke-opacity='0.88' stroke-width='2.3'/><path d='M12.2 14.3l2.6 2.6 5.2-5.4' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/><rect x='7.2' y='26' width='3.6' height='1.9' rx='0.95' fill='%2359A6FF'/><rect x='12' y='26' width='3.6' height='1.9' rx='0.95' fill='%23A855F7'/><rect x='16.8' y='26' width='3.6' height='1.9' rx='0.95' fill='%23F59E0B'/><rect x='21.6' y='26' width='3.6' height='1.9' rx='0.95' fill='%2322C55E'/></svg>" />
   <style>
     /* Namespaced CSS variables (--kb-*) to avoid colliding with host iframe tokens */
     body.kb-body {
@@ -13,6 +23,7 @@
       --kb-bg-accent: #E3E8F2;
       --kb-window: #FFFFFF;
       --kb-titlebar: #F7F8FA;
+      --kb-titlebar-glass: rgba(247, 248, 250, 0.88);
       --kb-surface: #F8FAFC;
       --kb-surface-hover: #F1F5F9;
       --kb-card: #FFFFFF;
@@ -29,21 +40,21 @@
       --kb-amber-soft: #FEF3C7;
       --kb-red: #EF4444;
       --kb-red-soft: rgba(239, 68, 68, 0.1);
-      --kb-shadow-window: 0 22px 60px -15px rgba(15, 23, 42, 0.14), 0 4px 16px rgba(15, 23, 42, 0.05);
+      --kb-shadow-window: none;
       --kb-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
       --kb-shadow-float: 0 12px 32px rgba(15, 23, 42, 0.16);
       --kb-ring-track: #E5E9F0;
       --kb-modal-backdrop: rgba(15, 23, 42, 0.38);
 
       margin: 0;
-      padding: 20px;
+      padding: 0;
       min-height: 100vh;
       box-sizing: border-box;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
       font-size: 14px;
       line-height: 1.45;
       color: var(--kb-text);
-      background: radial-gradient(circle at top left, var(--kb-bg-accent), var(--kb-bg) 55%);
+      background: var(--kb-window);
       -webkit-font-smoothing: antialiased;
       transition: background 0.2s ease, color 0.2s ease;
     }
@@ -53,6 +64,7 @@
       --kb-bg-accent: #161D2B;
       --kb-window: #141923;
       --kb-titlebar: #19202D;
+      --kb-titlebar-glass: rgba(25, 32, 45, 0.88);
       --kb-surface: #1B2332;
       --kb-surface-hover: #222C3E;
       --kb-card: #18202E;
@@ -69,7 +81,7 @@
       --kb-amber-soft: rgba(245, 158, 11, 0.18);
       --kb-red: #F87171;
       --kb-red-soft: rgba(248, 113, 113, 0.15);
-      --kb-shadow-window: 0 24px 64px rgba(0, 0, 0, 0.55);
+      --kb-shadow-window: none;
       --kb-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
       --kb-shadow-float: 0 14px 34px rgba(0, 0, 0, 0.6);
       --kb-ring-track: #273245;
@@ -80,37 +92,59 @@
     button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
     button { cursor: pointer; }
 
-    /* macOS Window Shell */
+    /* Native Full-Window App Shell (flush edge-to-edge for macOS Dock Web App & browsers) */
     .kb-window {
-      max-width: 1420px;
-      margin: 0 auto;
+      width: 100%;
+      max-width: none;
+      margin: 0;
       background: var(--kb-window);
-      border: 1px solid var(--kb-border);
-      border-radius: 16px;
-      box-shadow: var(--kb-shadow-window);
-      overflow: hidden;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
       display: flex;
       flex-direction: column;
-      min-height: calc(100vh - 40px);
+      min-height: 100vh;
     }
 
-    /* Titlebar */
+    /* Unified Top Toolbar */
     .kb-titlebar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 12px;
-      padding: 12px 18px;
-      background: var(--kb-titlebar);
+      padding: 10px 24px;
+      background: var(--kb-titlebar-glass);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
       border-bottom: 1px solid var(--kb-border);
       user-select: none;
     }
 
-    .kb-traffic-lights { display: flex; align-items: center; gap: 8px; }
-    .kb-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.14); }
-    .kb-dot-close { background: #FF5F56; }
-    .kb-dot-min { background: #FFBD2E; }
-    .kb-dot-max { background: #27C93F; }
+    .kb-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .kb-brand-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(22, 119, 255, 0.25);
+    }
+    .kb-brand-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--kb-text);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     .kb-segmented {
       display: inline-flex;
@@ -170,7 +204,10 @@
     /* Main Content Container */
     .kb-content {
       flex: 1;
-      padding: 20px 24px 24px;
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 26px 28px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -1402,10 +1439,10 @@
       .kb-sidebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
     }
     @media (max-width: 680px) {
-      body.kb-body { padding: 8px; }
-      .kb-window { min-height: calc(100vh - 16px); border-radius: 12px; }
-      .kb-titlebar { grid-template-columns: 1fr; justify-items: center; padding: 10px 12px; }
-      .kb-traffic-lights { display: none; }
+      body.kb-body { padding: 0; }
+      .kb-window { min-height: 100vh; border-radius: 0; }
+      .kb-titlebar { grid-template-columns: 1fr; justify-items: center; padding: 10px 12px; gap: 8px; }
+      .kb-brand { display: none; }
       .kb-content { padding: 14px 12px 18px; }
       .kb-today-card { padding: 16px 14px; }
       .kb-field-row { grid-template-columns: 1fr; }
@@ -1414,12 +1451,25 @@
 </head>
 <body class="kb-body">
   <div class="kb-window" id="appWindow">
-    <!-- macOS Window Titlebar -->
+    <!-- Top App Toolbar -->
     <header class="kb-titlebar">
-      <div class="kb-traffic-lights" aria-hidden="true">
-        <span class="kb-dot kb-dot-close"></span>
-        <span class="kb-dot kb-dot-min"></span>
-        <span class="kb-dot kb-dot-max"></span>
+      <div class="kb-brand">
+        <svg class="kb-brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+          <defs>
+            <linearGradient id="kbBrandGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2B7FFF" />
+              <stop offset="100%" stop-color="#135CE0" />
+            </linearGradient>
+          </defs>
+          <rect width="32" height="32" rx="7.5" fill="url(#kbBrandGrad)" />
+          <circle cx="16" cy="14.2" r="8.4" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="2.2" />
+          <path d="M12.3 14.3l2.5 2.6 5.1-5.3" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="7.2" y="25.8" width="3.6" height="1.9" rx="0.95" fill="#59A6FF" />
+          <rect x="12" y="25.8" width="3.6" height="1.9" rx="0.95" fill="#A855F7" />
+          <rect x="16.8" y="25.8" width="3.6" height="1.9" rx="0.95" fill="#F59E0B" />
+          <rect x="21.6" y="25.8" width="3.6" height="1.9" rx="0.95" fill="#22C55E" />
+        </svg>
+        <span class="kb-brand-name">个人任务看板</span>
       </div>
 
       <nav class="kb-segmented" role="tablist" aria-label="视图切换">
@@ -1433,7 +1483,8 @@
         <button id="exportBtn" class="kb-tool-btn" type="button" title="导出 JSON 数据备份">导出</button>
         <button id="importBtn" class="kb-tool-btn" type="button" title="导入 JSON 数据备份">导入</button>
         <input id="importFileInput" type="file" accept="application/json" hidden />
-        <button id="resetBtn" class="kb-tool-btn" type="button" title="重置为示例数据">重置</button>
+        <button id="clearBtn" class="kb-tool-btn" type="button" title="清空所有任务，保留分类干净开局">清空</button>
+        <button id="resetBtn" class="kb-tool-btn" type="button" title="载入演示示例数据">示例</button>
       </div>
     </header>
 
@@ -1735,7 +1786,16 @@
 
       const STORAGE_KEY = 'task_kanban_state_v2';
       const THEME_KEY = 'task_kanban_theme_v1';
-      const DEFAULT_TODAY = '2026-12-14'; // Matches anchor today (Mon, 2026-W51)
+
+      function getLocalTodayYMD() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      let DEFAULT_TODAY = getLocalTodayYMD(); // Dynamically tracks device's real-time local date
 
       const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
       const WEEKDAYS_MON_FIRST = [
@@ -1777,14 +1837,6 @@
         const y = utcDate.getUTCFullYear();
         const m = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
         const d = String(utcDate.getUTCDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-      }
-
-      function getLocalTodayYMD() {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
         return `${y}-${m}-${d}`;
       }
 
@@ -2329,6 +2381,26 @@
         };
       }
 
+      function createCleanState(existingCategories = null) {
+        return {
+          categories: Array.isArray(existingCategories) && existingCategories.length
+            ? existingCategories
+            : [
+                { id: 'cat-ecom', name: '跨境电商', color: '#1677FF', order: 1, builtin: false },
+                { id: 'cat-ai', name: 'AI项目', color: '#8B5CF6', order: 2, builtin: false },
+                { id: 'cat-research', name: '行业研究', color: '#F59E0B', order: 3, builtin: false },
+                { id: 'cat-growth', name: '个人提升', color: '#10B981', order: 4, builtin: false }
+              ],
+          recurringRules: [],
+          goals: [],
+          tasks: [],
+          weeklyReviews: {}
+        };
+      }
+
+      const DEMO_TASK_ID_RE = /^(t-mon-|t-tue-|t-wed-|t-thu-|t-fri-|t-sat-|t-sun-|t-w50-|t-bl-)/;
+      const DEMO_GOAL_IDS = new Set(['goal-1', 'goal-2', 'goal-3', 'goal-w50-1']);
+
       // ---------------- Store & Persistence (Sandbox-Safe) ----------------
       function safeStorageGet(key) {
         try {
@@ -2350,10 +2422,10 @@
       function loadState() {
         try {
           const raw = safeStorageGet(STORAGE_KEY);
-          if (!raw) return createSeedState();
+          if (!raw) return createCleanState();
           const parsed = JSON.parse(raw);
           if (!parsed || !Array.isArray(parsed.categories) || !Array.isArray(parsed.tasks)) {
-            return createSeedState();
+            return createCleanState();
           }
           return {
             categories: parsed.categories,
@@ -2363,12 +2435,12 @@
             weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {}
           };
         } catch {
-          return createSeedState();
+          return createCleanState();
         }
       }
 
       let state = loadState();
-      const currentWeekId = getISOWeekInfo(DEFAULT_TODAY).weekId;
+      let currentWeekId = getISOWeekInfo(DEFAULT_TODAY).weekId;
       const ui = {
         activeTab: 'today',
         selectedDate: DEFAULT_TODAY,
@@ -2378,9 +2450,46 @@
         weekendMerged: true,
         rolloverBannerDismissed: false,
         rolloverExpanded: false,
+        demoBannerDismissed: false,
         dragTaskId: null,
         reviewWeekId: currentWeekId
       };
+
+      function hasDemoData() {
+        return state.tasks.some(t => DEMO_TASK_ID_RE.test(t.id) || t.ruleId === 'rule-daily-read')
+          || state.recurringRules.some(r => r.id === 'rule-daily-read');
+      }
+
+      function purgeDemoData() {
+        state.tasks = state.tasks.filter(t => !DEMO_TASK_ID_RE.test(t.id) && t.ruleId !== 'rule-daily-read');
+        state.goals = state.goals.filter(g => !DEMO_GOAL_IDS.has(g.id));
+        state.recurringRules = state.recurringRules.filter(r => r.id !== 'rule-daily-read');
+        if (state.weeklyReviews && state.weeklyReviews['2026-W50']?.createdAt === '2026-12-13T21:00:00Z') {
+          delete state.weeklyReviews['2026-W50'];
+        }
+        ui.demoBannerDismissed = false;
+        persistState();
+        render();
+        showToast('✨ 已清空演示数据，可以正式开始记录你的日常任务了');
+      }
+
+      function syncLiveToday() {
+        const latestToday = getLocalTodayYMD();
+        if (latestToday !== DEFAULT_TODAY) {
+          const wasOnOldToday = ui.selectedDate === DEFAULT_TODAY;
+          const wasOnOldWeek = ui.activeWeekId === currentWeekId;
+          DEFAULT_TODAY = latestToday;
+          currentWeekId = getISOWeekInfo(DEFAULT_TODAY).weekId;
+          if (wasOnOldToday) ui.selectedDate = DEFAULT_TODAY;
+          if (wasOnOldWeek) ui.activeWeekId = currentWeekId;
+          ui.rolloverBannerDismissed = false;
+          render();
+        }
+      }
+      window.addEventListener('focus', syncLiveToday);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) syncLiveToday();
+      });
 
       function persistState() {
         safeStorageSet(STORAGE_KEY, JSON.stringify(state));
@@ -2930,6 +3039,24 @@
       }
 
       // ---------------- Shared UI Partials ----------------
+      function renderDemoCleanBannerHtml() {
+        if (!hasDemoData() || ui.demoBannerDismissed) return '';
+        return `
+          <div class="kb-rollover-banner" id="demoCleanBanner" style="background:linear-gradient(90deg,var(--kb-blue-soft),rgba(16,185,129,0.08));border-color:rgba(22,119,255,0.3);">
+            <div class="kb-rollover-top">
+              <div class="kb-rollover-msg">
+                <span>✨</span>
+                <span>检测到当前仍包含初始演示任务，准备正式启用时可一键清除演示数据（你的自定义分类与新建任务会保留）。</span>
+              </div>
+              <div class="kb-rollover-actions">
+                <button id="purgeDemoBtn" class="kb-btn kb-btn-sm kb-btn-primary" type="button" data-action="purge-demo-data">一键清空演示数据</button>
+                <button id="dismissDemoBtn" class="kb-btn kb-btn-sm" type="button" data-action="dismiss-demo-banner">暂不清理</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       function renderRolloverBannerHtml() {
         const overdue = selectOverdueTasks(DEFAULT_TODAY);
         if (!overdue.length || ui.rolloverBannerDismissed) return '';
@@ -3120,6 +3247,7 @@
             </div>
           </section>
 
+          ${renderDemoCleanBannerHtml()}
           ${ymd === DEFAULT_TODAY ? renderRolloverBannerHtml() : ''}
 
           <section class="kb-today-wrap">
@@ -3421,6 +3549,7 @@
             </div>
           </section>
 
+          ${renderDemoCleanBannerHtml()}
           ${renderRolloverBannerHtml()}
 
           <section class="kb-week-layout ${ui.sidebarCollapsed ? 'sidebar-collapsed' : ''}">
@@ -3687,16 +3816,16 @@
       let selectedNewCatColor = SWATCH_COLORS[4];
       function renderCategoryManagerModal() {
         const container = document.getElementById('categoryListContainer');
+        const canDelete = state.categories.length > 1;
         container.innerHTML = state.categories.map(cat => `
           <div class="kb-cat-row">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <span class="kb-legend-swatch" style="background:${cat.color};"></span>
               <span style="font-weight:600;">${esc(cat.name)}</span>
-              ${cat.builtin ? `<span style="font-size:11px;color:var(--kb-faint);">内置</span>` : ''}
             </div>
-            ${!cat.builtin
+            ${canDelete
               ? `<button class="kb-btn kb-btn-sm kb-btn-danger" type="button" data-delete-cat-id="${esc(cat.id)}">删除</button>`
-              : `<span style="font-size:11px;color:var(--kb-faint);">保留</span>`}
+              : `<span style="font-size:11px;color:var(--kb-faint);">至少保留1项</span>`}
           </div>
         `).join('');
 
@@ -3844,6 +3973,8 @@
       function applyTheme(dark) {
         document.body.classList.toggle('dark-mode', dark);
         document.getElementById('themeToggleBtn').textContent = dark ? '☀️ 浅色' : '🌙 深色';
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute('content', dark ? '#19202D' : '#F7F8FA');
       }
       applyTheme(safeStorageGet(THEME_KEY) === 'dark');
 
@@ -3910,22 +4041,55 @@
         e.target.value = '';
       });
 
+      let clearArmed = false;
+      let clearArmTimer = null;
+      const clearBtnEl = document.getElementById('clearBtn');
+      function disarmClearBtn() {
+        clearArmed = false;
+        clearTimeout(clearArmTimer);
+        clearBtnEl.textContent = '清空';
+        clearBtnEl.classList.remove('kb-btn-danger');
+      }
+
+      clearBtnEl.addEventListener('click', () => {
+        if (!clearArmed) {
+          clearArmed = true;
+          clearBtnEl.textContent = '确认清空？';
+          clearBtnEl.classList.add('kb-btn-danger');
+          showToast('再点一次「确认清空？」清空所有任务并保留分类');
+          clearTimeout(clearArmTimer);
+          clearArmTimer = setTimeout(disarmClearBtn, 4000);
+          return;
+        }
+        disarmClearBtn();
+        state = createCleanState(state.categories);
+        ui.selectedDate = DEFAULT_TODAY;
+        ui.activeWeekId = currentWeekId;
+        ui.activeCategoryId = 'all';
+        ui.rolloverBannerDismissed = false;
+        ui.rolloverExpanded = false;
+        ui.demoBannerDismissed = false;
+        persistState();
+        render();
+        showToast('已清空所有任务，当前为干净看板');
+      });
+
       let resetArmed = false;
       let resetArmTimer = null;
       const resetBtnEl = document.getElementById('resetBtn');
       function disarmResetBtn() {
         resetArmed = false;
         clearTimeout(resetArmTimer);
-        resetBtnEl.textContent = '重置';
+        resetBtnEl.textContent = '示例';
         resetBtnEl.classList.remove('kb-btn-danger');
       }
 
       resetBtnEl.addEventListener('click', () => {
         if (!resetArmed) {
           resetArmed = true;
-          resetBtnEl.textContent = '确认重置？';
+          resetBtnEl.textContent = '载入示例？';
           resetBtnEl.classList.add('kb-btn-danger');
-          showToast('再点一次「确认重置？」恢复初始示例数据');
+          showToast('再点一次「载入示例？」覆盖为演示数据');
           clearTimeout(resetArmTimer);
           resetArmTimer = setTimeout(disarmResetBtn, 4000);
           return;
@@ -3937,9 +4101,10 @@
         ui.activeCategoryId = 'all';
         ui.rolloverBannerDismissed = false;
         ui.rolloverExpanded = false;
+        ui.demoBannerDismissed = false;
         persistState();
         render();
-        showToast('已恢复初始示例数据');
+        showToast('已载入演示示例数据');
       });
 
       // ---------------- Main Content Delegated Events ----------------
@@ -3981,6 +4146,13 @@
             }
             break;
           }
+          case 'purge-demo-data':
+            purgeDemoData();
+            break;
+          case 'dismiss-demo-banner':
+            ui.demoBannerDismissed = true;
+            render();
+            break;
           case 'rollover-one':
             e.stopPropagation();
             rolloverTaskToToday(id);
@@ -4018,7 +4190,7 @@
             ui.selectedDate = DEFAULT_TODAY;
             ui.activeWeekId = currentWeekId;
             render();
-            showToast('已回到今天 (12月14日)');
+            showToast(`已回到今天 (${formatDayHeaderZH(DEFAULT_TODAY).zhDate})`);
             break;
           case 'prev-week':
             ui.activeWeekId = shiftWeekId(ui.activeWeekId, -1);
@@ -4031,7 +4203,7 @@
           case 'curr-week':
             ui.activeWeekId = currentWeekId;
             render();
-            showToast('已回到第51周 (本周)');
+            showToast(`已回到第${parseWeekLabel(currentWeekId).weekNo}周 (本周)`);
             break;
           case 'filter-cat':
             ui.activeCategoryId = target.dataset.catId || 'all';
@@ -4536,10 +4708,10 @@
 
       document.getElementById('categoryListContainer').addEventListener('click', e => {
         const btn = e.target.closest('[data-delete-cat-id]');
-        if (!btn) return;
+        if (!btn || state.categories.length <= 1) return;
         const delId = btn.dataset.deleteCatId;
-        const fallbackId = state.categories[0]?.id || '';
         state.categories = state.categories.filter(c => c.id !== delId);
+        const fallbackId = state.categories[0]?.id || '';
         state.tasks.forEach(t => { if (t.categoryId === delId) t.categoryId = fallbackId; });
         state.goals.forEach(g => { if (g.categoryId === delId) g.categoryId = fallbackId; });
         state.recurringRules.forEach(r => { if (r.categoryId === delId) r.categoryId = fallbackId; });
@@ -4547,7 +4719,7 @@
         persistState();
         renderCategoryManagerModal();
         render();
-        showToast('自定义分类已删除');
+        showToast('分类已删除');
       });
 
       document.getElementById('categoryAddForm').addEventListener('submit', e => {
