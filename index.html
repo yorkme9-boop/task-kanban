@@ -1326,11 +1326,30 @@
       transition: border-color 0.14s ease, box-shadow 0.14s ease;
     }
     .kb-input, .kb-select { min-height: 38px; }
+    .kb-input[hidden] { display: none; }
     .kb-input:focus, .kb-select:focus, .kb-textarea:focus {
       border-color: var(--kb-blue);
       box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.15);
       background: var(--kb-card);
     }
+    .kb-allday-display {
+      width: 100%;
+      min-height: 38px;
+      border: 1px dashed var(--kb-border-strong);
+      background: var(--kb-surface);
+      color: var(--kb-muted);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 13px;
+      text-align: left;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+    .kb-allday-display:hover {
+      border-color: var(--kb-blue);
+      color: var(--kb-blue);
+      background: var(--kb-card);
+    }
+    .kb-allday-display[hidden] { display: none; }
     .kb-textarea { resize: vertical; min-height: 140px; line-height: 1.55; }
 
     .kb-quick-days { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
@@ -1531,7 +1550,7 @@
         <h2 id="taskModalTitle" class="kb-modal-title">添加任务</h2>
         <button id="taskModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
       </div>
-      <form id="taskForm" class="kb-form-grid">
+      <form id="taskForm" class="kb-form-grid" novalidate>
         <input id="taskIdInput" type="hidden" />
         <div class="kb-field">
           <label class="kb-label" for="taskTitleInput">任务名称 *（支持如 #AI 14:00 模型测试 快捷解析）</label>
@@ -1564,6 +1583,7 @@
               <button id="taskAllDayBtn" class="kb-chip-btn" type="button">清空为全天</button>
             </div>
             <input id="taskTimeInput" class="kb-input" type="time" />
+            <button id="taskTimeAllDayOverlay" class="kb-allday-display" type="button" hidden>全天（点击设置时间）</button>
           </div>
           <div class="kb-field">
             <div class="kb-field-head">
@@ -1628,7 +1648,7 @@
           开启的周期规则会在进入对应日期或周看板时自动生成打卡任务（例如每日「阅读30分钟」），并统计当周完成次数。
         </div>
         <div id="recurringListContainer" class="kb-cat-list" style="max-height:240px;"></div>
-        <form id="recurringAddForm" class="kb-form-grid" style="padding-top:12px;border-top:1px solid var(--kb-border);">
+        <form id="recurringAddForm" class="kb-form-grid" novalidate style="padding-top:12px;border-top:1px solid var(--kb-border);">
           <div class="kb-field-row">
             <div class="kb-field">
               <label class="kb-label" for="newRuleTitleInput">新增周期任务名称 *</label>
@@ -3816,6 +3836,14 @@
       let modalManualOverrides = { categoryId: false, date: false, time: false, pinned: false, frequency: false };
       let modalLastParsedFlags = { categoryId: false, date: false, time: false, pinned: false, frequency: false };
 
+      function clearTemporalInput(el) {
+        if (!el) return;
+        // Work around Safari/WebKit bug where clearing <input type="time|date"> once can leave invalid constraint state
+        el.value = '';
+        el.value = '';
+        el.defaultValue = '';
+      }
+
       function getCheckedCustomWeekdays() {
         return Array.from(document.querySelectorAll('#taskCustomWeekdays input:checked'))
           .map(i => Number(i.value))
@@ -3868,23 +3896,31 @@
 
         if (!modalManualOverrides.date) {
           if (hasDate) {
-            dateInput.value = parsed.toBacklog ? '' : parsed.date;
+            if (parsed.toBacklog) clearTemporalInput(dateInput);
+            else dateInput.value = parsed.date;
             modalLastParsedFlags.date = true;
           } else if (hasFreq && !parsed.toBacklog && !modalSyncSnapshot.date) {
             dateInput.value = DEFAULT_TODAY;
             modalLastParsedFlags.date = true;
           } else if (modalLastParsedFlags.date) {
-            dateInput.value = modalSyncSnapshot.date;
+            if (modalSyncSnapshot.date) dateInput.value = modalSyncSnapshot.date;
+            else clearTemporalInput(dateInput);
             modalLastParsedFlags.date = false;
           }
         }
 
         if (!modalManualOverrides.time) {
           if (hasTime) {
+            timeInput.disabled = false;
             timeInput.value = parsed.time;
             modalLastParsedFlags.time = true;
           } else if (modalLastParsedFlags.time) {
-            timeInput.value = modalSyncSnapshot.time;
+            if (modalSyncSnapshot.time) {
+              timeInput.disabled = false;
+              timeInput.value = modalSyncSnapshot.time;
+            } else {
+              clearTemporalInput(timeInput);
+            }
             modalLastParsedFlags.time = false;
           }
         }
@@ -3994,12 +4030,24 @@
           ? (isEdit ? '当日状态' : '首日状态')
           : '当前状态';
 
+        const timeInput = document.getElementById('taskTimeInput');
+        const allDayOverlay = document.getElementById('taskTimeAllDayOverlay');
         const allDayBtn = document.getElementById('taskAllDayBtn');
-        if (timeVal) {
+        if (isBacklog) {
+          timeInput.disabled = true;
+          timeInput.hidden = true;
+          allDayOverlay.hidden = true;
+        } else if (timeVal) {
+          timeInput.disabled = false;
+          timeInput.hidden = false;
+          allDayOverlay.hidden = true;
           allDayBtn.textContent = '清空为全天';
           allDayBtn.classList.remove('active');
           allDayBtn.title = '清空具体时间，设为全天任务';
         } else {
+          timeInput.disabled = true;
+          timeInput.hidden = true;
+          allDayOverlay.hidden = false;
           allDayBtn.textContent = '全天 ✓';
           allDayBtn.classList.add('active');
           allDayBtn.title = '当前为全天任务，点击恢复 10:00';
@@ -4127,8 +4175,16 @@
         const initFreq = rule ? rule.frequency : 'none';
         const initPinned = task ? Boolean(task.pinned) : false;
 
-        document.getElementById('taskDateInput').value = initDate;
-        document.getElementById('taskTimeInput').value = initTime;
+        const dateInput = document.getElementById('taskDateInput');
+        const timeInput = document.getElementById('taskTimeInput');
+        if (initDate) dateInput.value = initDate;
+        else clearTemporalInput(dateInput);
+        if (initTime) {
+          timeInput.disabled = false;
+          timeInput.value = initTime;
+        } else {
+          clearTemporalInput(timeInput);
+        }
         document.getElementById('taskStatusSelect').value = task ? task.status : 'todo';
         document.getElementById('taskStageSelect').value = task && task.stage ? task.stage : 'idea';
         document.getElementById('taskPinnedInput').checked = initPinned;
@@ -4914,9 +4970,26 @@
       document.getElementById('taskAllDayBtn').addEventListener('click', () => {
         const timeInput = document.getElementById('taskTimeInput');
         modalManualOverrides.time = true;
-        timeInput.value = timeInput.value.trim() ? '' : '10:00';
-        modalSyncSnapshot.time = timeInput.value;
+        if (timeInput.value.trim()) {
+          clearTemporalInput(timeInput);
+          modalSyncSnapshot.time = '';
+        } else {
+          timeInput.disabled = false;
+          timeInput.value = '10:00';
+          modalSyncSnapshot.time = '10:00';
+        }
         syncTaskModalUI();
+      });
+
+      document.getElementById('taskTimeAllDayOverlay').addEventListener('click', () => {
+        const timeInput = document.getElementById('taskTimeInput');
+        modalManualOverrides.time = true;
+        timeInput.disabled = false;
+        timeInput.hidden = false;
+        timeInput.value = '10:00';
+        modalSyncSnapshot.time = '10:00';
+        syncTaskModalUI();
+        timeInput.focus();
       });
 
       document.getElementById('taskTitleInput').addEventListener('input', e => {
@@ -4928,10 +5001,15 @@
         const input = document.getElementById('taskDateInput');
         const timeInput = document.getElementById('taskTimeInput');
         const wasBacklog = !input.value.trim();
-        input.value = wasBacklog ? (ui.selectedDate || DEFAULT_TODAY) : '';
-        if (wasBacklog && !timeInput.value.trim() && !modalManualOverrides.time) {
-          timeInput.value = '10:00';
-          modalSyncSnapshot.time = '10:00';
+        if (wasBacklog) {
+          input.value = ui.selectedDate || DEFAULT_TODAY;
+          if (!timeInput.value.trim() && !modalManualOverrides.time) {
+            timeInput.disabled = false;
+            timeInput.value = '10:00';
+            modalSyncSnapshot.time = '10:00';
+          }
+        } else {
+          clearTemporalInput(input);
         }
         modalManualOverrides.date = true;
         modalSyncSnapshot.date = input.value;
@@ -4946,6 +5024,7 @@
         const wasBacklog = !dateInput.value.trim();
         dateInput.value = btn.dataset.quickDate;
         if (wasBacklog && !timeInput.value.trim() && !modalManualOverrides.time) {
+          timeInput.disabled = false;
           timeInput.value = '10:00';
           modalSyncSnapshot.time = '10:00';
         }
@@ -4990,7 +5069,11 @@
         e.preventDefault();
         const id = document.getElementById('taskIdInput').value;
         let rawTitle = document.getElementById('taskTitleInput').value.trim();
-        if (!rawTitle) return;
+        if (!rawTitle) {
+          document.getElementById('taskTitleInput').focus();
+          showToast('请输入任务名称');
+          return;
+        }
 
         if (!id) {
           const smart = syncSmartTitleToForm(rawTitle);
@@ -5256,7 +5339,11 @@
       document.getElementById('recurringAddForm').addEventListener('submit', e => {
         e.preventDefault();
         const title = document.getElementById('newRuleTitleInput').value.trim();
-        if (!title) return;
+        if (!title) {
+          document.getElementById('newRuleTitleInput').focus();
+          showToast('请输入周期任务名称');
+          return;
+        }
         const categoryId = document.getElementById('newRuleCategorySelect').value;
         const frequency = document.getElementById('newRuleFreqSelect').value;
         const time = document.getElementById('newRuleTimeInput').value.trim();
