@@ -1310,7 +1310,8 @@
 
     .kb-form-grid { display: flex; flex-direction: column; gap: 12px; }
     .kb-field { display: flex; flex-direction: column; gap: 5px; }
-    .kb-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kb-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+    .kb-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
     .kb-label { font-size: 12px; font-weight: 600; color: var(--kb-text-secondary); }
 
     .kb-input, .kb-select, .kb-textarea {
@@ -1324,6 +1325,7 @@
       outline: none;
       transition: border-color 0.14s ease, box-shadow 0.14s ease;
     }
+    .kb-input, .kb-select { min-height: 38px; }
     .kb-input:focus, .kb-select:focus, .kb-textarea:focus {
       border-color: var(--kb-blue);
       box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.15);
@@ -1332,6 +1334,7 @@
     .kb-textarea { resize: vertical; min-height: 140px; line-height: 1.55; }
 
     .kb-quick-days { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .kb-quick-days[hidden] { display: none; }
     .kb-chip-btn {
       border: 1px solid var(--kb-border);
       background: var(--kb-surface);
@@ -1342,6 +1345,32 @@
       font-weight: 600;
     }
     .kb-chip-btn.active { background: var(--kb-blue); border-color: var(--kb-blue); color: #FFFFFF; }
+
+    .kb-schedule-summary {
+      background: var(--kb-blue-soft);
+      border: 1px solid rgba(22, 119, 255, 0.22);
+      color: var(--kb-text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kb-schedule-summary[hidden] { display: none; }
+    .kb-schedule-summary.is-warning {
+      background: var(--kb-amber-soft);
+      border-color: rgba(217, 119, 6, 0.35);
+    }
+    .kb-schedule-summary.is-error {
+      background: var(--kb-red-soft);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .kb-summary-meta { color: var(--kb-text-secondary); font-size: 11.5px; }
+    .kb-summary-warn { color: var(--kb-amber); font-weight: 600; font-size: 11.5px; }
+    .kb-schedule-summary.is-error .kb-summary-warn { color: var(--kb-red); }
+    .kb-summary-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 
     .kb-modal-foot {
       display: flex;
@@ -1520,20 +1549,26 @@
           </div>
         </div>
         <div class="kb-field">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label class="kb-label" for="taskDateInput">排期日期（留空 = 放入灵感池）</label>
+          <div class="kb-field-head">
+            <label id="taskDateLabel" class="kb-label" for="taskDateInput">排期日期（留空 = 放入灵感池）</label>
             <button id="taskBacklogToggleBtn" class="kb-chip-btn" type="button">放入灵感池</button>
           </div>
           <input id="taskDateInput" class="kb-input" type="date" />
           <div id="taskQuickDays" class="kb-quick-days"></div>
+          <div id="taskRecurringStartQuickBtns" class="kb-quick-days" hidden></div>
         </div>
         <div class="kb-field-row" id="taskScheduleDetailsRow">
           <div class="kb-field">
-            <label class="kb-label" for="taskTimeInput">时间</label>
+            <div class="kb-field-head">
+              <label class="kb-label" for="taskTimeInput">时间（留空 = 全天）</label>
+              <button id="taskAllDayBtn" class="kb-chip-btn" type="button">清空为全天</button>
+            </div>
             <input id="taskTimeInput" class="kb-input" type="time" />
           </div>
           <div class="kb-field">
-            <label class="kb-label" for="taskStatusSelect">当前状态</label>
+            <div class="kb-field-head">
+              <label id="taskStatusLabel" class="kb-label" for="taskStatusSelect">当前状态</label>
+            </div>
             <select id="taskStatusSelect" class="kb-select">
               <option value="todo">待办 (todo)</option>
               <option value="doing">进行中 (doing)</option>
@@ -1541,8 +1576,8 @@
             </select>
           </div>
         </div>
-        <div class="kb-field-row" id="taskRecurrenceRow">
-          <div class="kb-field">
+        <div class="kb-field-row" id="taskRecurrenceRow" style="grid-template-columns:1fr;">
+          <div class="kb-field" id="taskRecurrenceField">
             <label class="kb-label" for="taskRecurrenceSelect">重复周期（周期打卡）</label>
             <select id="taskRecurrenceSelect" class="kb-select">
               <option value="none">不重复（单次任务）</option>
@@ -1563,6 +1598,7 @@
           </div>
         </div>
         <div id="taskCustomWeekdays" class="kb-quick-days" hidden></div>
+        <div id="taskScheduleSummary" class="kb-schedule-summary" hidden></div>
         <div class="kb-field">
           <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0;">
             <input id="taskPinnedInput" type="checkbox" style="width:16px;height:16px;accent-color:var(--kb-amber);" />
@@ -2549,6 +2585,80 @@
         return state.recurringRules.find(r => r.id === task.ruleId) || null;
       }
 
+      function getRuleWeekdays(frequency, customWeekdays) {
+        switch (frequency) {
+          case 'daily': return [1, 2, 3, 4, 5, 6, 7];
+          case 'weekdays': return [1, 2, 3, 4, 5];
+          case 'weekends': return [6, 7];
+          case 'custom': {
+            const arr = Array.isArray(customWeekdays) ? customWeekdays : [];
+            return Array.from(new Set(arr.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 7))).sort((a, b) => a - b);
+          }
+          default: return [];
+        }
+      }
+
+      function findFirstMatchingDate(startDate, frequency, customWeekdays) {
+        if (!startDate || frequency === 'none') return '';
+        const allowed = getRuleWeekdays(frequency, customWeekdays);
+        if (!allowed.length) return '';
+        for (let offset = 0; offset < 7; offset++) {
+          const cand = addDaysYMD(startDate, offset);
+          if (allowed.includes(getISOWeekInfo(cand).weekday)) return cand;
+        }
+        return '';
+      }
+
+      function formatWeekdaysSummaryZH(weekdays) {
+        const list = Array.from(new Set((Array.isArray(weekdays) ? weekdays : []).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 7))).sort((a, b) => a - b);
+        if (!list.length) return '未选择重复日';
+        if (list.length === 7) return '每天';
+        const joined = list.join(',');
+        if (joined === '1,2,3,4,5') return '每周一至周五';
+        if (joined === '6,7') return '每周末';
+        if (list.length >= 3) {
+          let contiguous = true;
+          for (let i = 1; i < list.length; i++) {
+            if (list[i] !== list[i - 1] + 1) { contiguous = false; break; }
+          }
+          if (contiguous) {
+            return `每${WEEKDAYS_MON_FIRST[list[0] - 1].zh}至${WEEKDAYS_MON_FIRST[list[list.length - 1] - 1].zh}`;
+          }
+        }
+        return `每${list.map(n => WEEKDAYS_MON_FIRST[n - 1].zh).join('、')}`;
+      }
+
+      function reconcileRecurringRuleInstances(rule, referenceDate, keepTaskId = null) {
+        if (!rule) return;
+        rule.skipDates = Array.isArray(rule.skipDates) ? rule.skipDates : [];
+        const allowedWeekdays = getRuleWeekdays(rule.frequency, rule.weekdays);
+        if (referenceDate && (!rule.startDate || referenceDate >= rule.startDate) && allowedWeekdays.includes(getISOWeekInfo(referenceDate).weekday)) {
+          rule.skipDates = rule.skipDates.filter(d => d !== referenceDate);
+        }
+
+        state.tasks = state.tasks.filter(t => {
+          if (t.ruleId !== rule.id) return true;
+          if (t.id !== keepTaskId && t.status === 'todo') {
+            if (!ruleMatchesDate(rule, t.date)) return false;
+            t.title = rule.title;
+            t.categoryId = rule.categoryId;
+            t.goalId = rule.goalId || '';
+            t.time = rule.time || '';
+          }
+          return true;
+        });
+
+        const baseDate = rule.startDate || referenceDate || DEFAULT_TODAY;
+        const firstMatch = findFirstMatchingDate(baseDate, rule.frequency, rule.weekdays);
+        const dateSet = new Set([
+          ...(referenceDate ? [referenceDate, ...getWeekDates(getISOWeekInfo(referenceDate).weekId)] : []),
+          ...(rule.startDate ? [rule.startDate, ...getWeekDates(getISOWeekInfo(rule.startDate).weekId)] : []),
+          ...(firstMatch ? [firstMatch, ...getWeekDates(getISOWeekInfo(firstMatch).weekId)] : []),
+          ...getWeekDates(ui.activeWeekId)
+        ]);
+        ensureRecurringTasksForDates(Array.from(dateSet));
+      }
+
       // ---------------- Smart Quick Input Parser ----------------
       function parseSmartTaskInput(raw, fallbackDate) {
         let text = String(raw || '').trim();
@@ -2997,17 +3107,25 @@
             title: parsed.title,
             categoryId: parsed.categoryId,
             goalId: '',
-            time: parsed.time || '21:00',
+            time: parsed.time || '',
             frequency: parsed.frequency,
-            weekdays: parsed.frequency === 'weekdays' ? [1,2,3,4,5] : (parsed.frequency === 'weekends' ? [6,7] : [1,2,3,4,5,6,7]),
+            weekdays: getRuleWeekdays(parsed.frequency, []),
             startDate,
             active: true,
             skipDates: []
           };
           state.recurringRules.push(rule);
-          ensureRecurringTasksForDates(ui.activeTab === 'today' ? [ui.selectedDate] : getWeekDates(ui.activeWeekId));
+          const firstMatch = findFirstMatchingDate(startDate, parsed.frequency, rule.weekdays);
+          const dates = Array.from(new Set([
+            startDate,
+            ...getWeekDates(getISOWeekInfo(startDate).weekId),
+            ...(firstMatch ? [firstMatch, ...getWeekDates(getISOWeekInfo(firstMatch).weekId)] : []),
+            ...getWeekDates(ui.activeWeekId)
+          ]));
+          ensureRecurringTasksForDates(dates);
+          const targetDate = firstMatch || startDate;
           if (parsed.pinned) {
-            const instance = state.tasks.find(t => t.ruleId === rule.id && t.date === startDate);
+            const instance = state.tasks.find(t => t.ruleId === rule.id && t.date === targetDate);
             if (instance) instance.pinned = true;
           }
           persistState();
@@ -3691,35 +3809,279 @@
         goalSelect.value = selectedGoalId || '';
       }
 
-      function syncTaskModalDateMode() {
-        const dateVal = document.getElementById('taskDateInput').value;
+      let modalCustomWeekdaysTouched = false;
+      let modalEditingOriginalDate = '';
+      let modalEditingRuleStartDate = '';
+      let modalSyncSnapshot = { categoryId: '', date: '', time: '', pinned: false, frequency: 'none' };
+      let modalManualOverrides = { categoryId: false, date: false, time: false, pinned: false, frequency: false };
+      let modalLastParsedFlags = { categoryId: false, date: false, time: false, pinned: false, frequency: false };
+
+      function getCheckedCustomWeekdays() {
+        return Array.from(document.querySelectorAll('#taskCustomWeekdays input:checked'))
+          .map(i => Number(i.value))
+          .filter(n => Number.isInteger(n) && n >= 1 && n <= 7)
+          .sort((a, b) => a - b);
+      }
+
+      function setCustomWeekdaysSelection(weekdays) {
+        const activeSet = new Set(weekdays);
+        document.querySelectorAll('#taskCustomWeekdays input[type="checkbox"]').forEach(cb => {
+          const checked = activeSet.has(Number(cb.value));
+          cb.checked = checked;
+          const label = cb.closest('label');
+          if (label) label.classList.toggle('active', checked);
+        });
+      }
+
+      function syncSmartTitleToForm(rawVal) {
+        const isCreating = !document.getElementById('taskIdInput').value;
+        const hintEl = document.getElementById('taskModalParseHint');
+        if (!isCreating) {
+          hintEl.hidden = true;
+          return null;
+        }
+
+        const val = String(rawVal || '');
+        const parsed = parseSmartTaskInput(val, modalSyncSnapshot.date || DEFAULT_TODAY);
+        const hasCat = parsed.hasCategoryTag;
+        const hasDate = parsed.toBacklog || parsed.hasDateToken;
+        const hasTime = Boolean(parsed.time);
+        const hasPinned = Boolean(parsed.pinned);
+        const hasFreq = parsed.frequency !== 'none';
+        const hasAny = hasCat || hasDate || hasTime || hasPinned || hasFreq;
+
+        const catSel = document.getElementById('taskCategorySelect');
+        const dateInput = document.getElementById('taskDateInput');
+        const timeInput = document.getElementById('taskTimeInput');
+        const pinnedInput = document.getElementById('taskPinnedInput');
+        const recSel = document.getElementById('taskRecurrenceSelect');
+
+        if (!modalManualOverrides.categoryId) {
+          if (hasCat) {
+            catSel.value = parsed.categoryId;
+            modalLastParsedFlags.categoryId = true;
+          } else if (modalLastParsedFlags.categoryId) {
+            catSel.value = modalSyncSnapshot.categoryId;
+            modalLastParsedFlags.categoryId = false;
+          }
+        }
+
+        if (!modalManualOverrides.date) {
+          if (hasDate) {
+            dateInput.value = parsed.toBacklog ? '' : parsed.date;
+            modalLastParsedFlags.date = true;
+          } else if (hasFreq && !parsed.toBacklog && !modalSyncSnapshot.date) {
+            dateInput.value = DEFAULT_TODAY;
+            modalLastParsedFlags.date = true;
+          } else if (modalLastParsedFlags.date) {
+            dateInput.value = modalSyncSnapshot.date;
+            modalLastParsedFlags.date = false;
+          }
+        }
+
+        if (!modalManualOverrides.time) {
+          if (hasTime) {
+            timeInput.value = parsed.time;
+            modalLastParsedFlags.time = true;
+          } else if (modalLastParsedFlags.time) {
+            timeInput.value = modalSyncSnapshot.time;
+            modalLastParsedFlags.time = false;
+          }
+        }
+
+        if (!modalManualOverrides.pinned) {
+          if (hasPinned) {
+            pinnedInput.checked = true;
+            modalLastParsedFlags.pinned = true;
+          } else if (modalLastParsedFlags.pinned) {
+            pinnedInput.checked = modalSyncSnapshot.pinned;
+            modalLastParsedFlags.pinned = false;
+          }
+        }
+
+        if (!modalManualOverrides.frequency) {
+          if (hasFreq) {
+            recSel.value = parsed.frequency;
+            modalLastParsedFlags.frequency = true;
+          } else if (modalLastParsedFlags.frequency) {
+            recSel.value = modalSyncSnapshot.frequency;
+            modalLastParsedFlags.frequency = false;
+          }
+        }
+
+        if (!hasAny) {
+          hintEl.hidden = true;
+        } else {
+          const effDate = dateInput.value.trim();
+          const effTime = effDate ? timeInput.value.trim() : '';
+          const effFreq = effDate ? recSel.value : 'none';
+          const effCat = getCategory(catSel.value);
+          const effPinned = pinnedInput.checked;
+          const tags = [
+            `<span class="kb-parse-tag">${esc(effCat.name)}</span>`,
+            !effDate
+              ? `<span class="kb-parse-tag">⚡ 放入灵感池</span>`
+              : (hasDate ? `<span class="kb-parse-tag">${esc(formatMonthDayDot(effDate))}</span>` : ''),
+            effDate ? `<span class="kb-parse-tag">${effTime ? esc(effTime) : '全天'}</span>` : '',
+            effFreq !== 'none' ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${esc(FREQ_LABELS[effFreq] || '周期')}</span>` : '',
+            effPinned ? `<span class="kb-parse-tag">★ 重点</span>` : '',
+            `<span class="kb-parse-tag">${esc(parsed.title || val.trim())}</span>`
+          ].filter(Boolean).join('');
+          hintEl.innerHTML = `<span style="color:var(--kb-muted);">已同步表单：</span>${tags}`;
+          hintEl.hidden = false;
+        }
+
+        return { parsed, hasAny };
+      }
+
+      function syncTaskModalUI() {
+        const isEdit = Boolean(document.getElementById('taskIdInput').value);
+        const dateVal = document.getElementById('taskDateInput').value.trim();
         const isBacklog = !dateVal;
+        const timeVal = document.getElementById('taskTimeInput').value.trim();
+        const recSel = document.getElementById('taskRecurrenceSelect');
+        const freq = isBacklog ? 'none' : recSel.value;
+        const isRecurring = !isBacklog && freq !== 'none';
+
+        if (!isEdit) {
+          document.getElementById('taskModalTitle').textContent = isBacklog
+            ? '添加到灵感池'
+            : (isRecurring ? '添加周期打卡任务' : '添加排期任务');
+        }
+
         document.getElementById('taskScheduleDetailsRow').style.display = isBacklog ? 'none' : 'grid';
         document.getElementById('taskStageField').style.display = isBacklog ? 'flex' : 'none';
-        document.getElementById('taskRecurrenceSelect').parentElement.style.display = isBacklog ? 'none' : 'flex';
-        syncCustomWeekdaysVisibility();
+        document.getElementById('taskRecurrenceField').style.display = isBacklog ? 'none' : 'flex';
+        document.getElementById('taskRecurrenceRow').style.gridTemplateColumns = '1fr';
+        document.getElementById('taskCustomWeekdays').hidden = !(isRecurring && freq === 'custom');
+
+        document.getElementById('taskDateLabel').textContent = isRecurring
+          ? '开始生效日期（从该日起按规则生成）'
+          : '排期日期（留空 = 放入灵感池）';
 
         const toggleBtn = document.getElementById('taskBacklogToggleBtn');
         toggleBtn.textContent = isBacklog ? '设为今天排期' : '放入灵感池';
         toggleBtn.classList.toggle('active', isBacklog);
 
-        const weekDates = getWeekDates(ui.activeWeekId);
-        document.querySelectorAll('#taskQuickDays .kb-chip-btn').forEach((btn, idx) => {
-          btn.classList.toggle('active', weekDates[idx] === dateVal);
+        document.getElementById('taskStatusLabel').textContent = isRecurring
+          ? (isEdit ? '当日状态' : '首日状态')
+          : '当前状态';
+
+        const allDayBtn = document.getElementById('taskAllDayBtn');
+        if (timeVal) {
+          allDayBtn.textContent = '清空为全天';
+          allDayBtn.classList.remove('active');
+          allDayBtn.title = '清空具体时间，设为全天任务';
+        } else {
+          allDayBtn.textContent = '全天 ✓';
+          allDayBtn.classList.add('active');
+          allDayBtn.title = '当前为全天任务，点击恢复 10:00';
+        }
+
+        const quickDaysEl = document.getElementById('taskQuickDays');
+        const recurringStartEl = document.getElementById('taskRecurringStartQuickBtns');
+
+        if (isRecurring) {
+          quickDaysEl.hidden = true;
+          recurringStartEl.hidden = false;
+          const today = DEFAULT_TODAY;
+          const tomorrow = addDaysYMD(DEFAULT_TODAY, 1);
+          const refWeekId = getISOWeekInfo(dateVal).weekId;
+          const weekMon = getWeekDates(refWeekId)[0];
+          const isCurrentWeek = refWeekId === getISOWeekInfo(DEFAULT_TODAY).weekId;
+          const presets = [
+            { label: `今天 (${formatMonthDayDot(today)})`, date: today },
+            { label: `明天 (${formatMonthDayDot(tomorrow)})`, date: tomorrow }
+          ];
+          if (weekMon !== today && weekMon !== tomorrow) {
+            presets.push({
+              label: `${isCurrentWeek ? '本周一起' : '该周一起'} (${formatMonthDayDot(weekMon)})`,
+              date: weekMon
+            });
+          }
+          recurringStartEl.innerHTML = presets.map(p =>
+            `<button class="kb-chip-btn ${p.date === dateVal ? 'active' : ''}" type="button" data-quick-date="${esc(p.date)}">${esc(p.label)}</button>`
+          ).join('');
+        } else {
+          recurringStartEl.hidden = true;
+          quickDaysEl.hidden = false;
+          const displayWeekId = dateVal ? getISOWeekInfo(dateVal).weekId : ui.activeWeekId;
+          const weekDates = getWeekDates(displayWeekId);
+          quickDaysEl.innerHTML = weekDates.map((ymd, idx) =>
+            `<button class="kb-chip-btn ${ymd === dateVal ? 'active' : ''}" type="button" data-quick-date="${esc(ymd)}">${WEEKDAYS_MON_FIRST[idx].zh} ${parseYMD(ymd).d}</button>`
+          ).join('');
+        }
+
+        document.querySelectorAll('#taskCustomWeekdays label').forEach(label => {
+          const cb = label.querySelector('input[type="checkbox"]');
+          if (cb) label.classList.toggle('active', cb.checked);
         });
+
+        const summaryEl = document.getElementById('taskScheduleSummary');
+        if (!isRecurring) {
+          summaryEl.hidden = true;
+          summaryEl.classList.remove('is-warning', 'is-error');
+          summaryEl.innerHTML = '';
+          return;
+        }
+
+        const customDays = getCheckedCustomWeekdays();
+        const weekdays = getRuleWeekdays(freq, customDays);
+        if (!weekdays.length) {
+          summaryEl.hidden = false;
+          summaryEl.classList.remove('is-warning');
+          summaryEl.classList.add('is-error');
+          summaryEl.innerHTML = `<div class="kb-summary-warn">⚠️ 请至少勾选 1 个重复星期，否则无法生成周期任务。</div>`;
+          return;
+        }
+
+        const firstMatch = findFirstMatchingDate(dateVal, freq, customDays);
+        const startInfo = formatDayHeaderZH(dateVal);
+        const firstInfo = formatDayHeaderZH(firstMatch);
+        const startWeekday = getISOWeekInfo(dateVal).weekday;
+        const timeText = timeVal || '全天';
+        const freqText = formatWeekdaysSummaryZH(weekdays);
+        const effectiveStart = (isEdit && modalEditingRuleStartDate && dateVal === modalEditingOriginalDate && modalEditingRuleStartDate < dateVal)
+          ? modalEditingRuleStartDate
+          : dateVal;
+        const effectiveStartInfo = formatDayHeaderZH(effectiveStart);
+        const weekDates = getWeekDates(getISOWeekInfo(dateVal).weekId);
+        const weekMatches = weekDates.filter(d => d >= effectiveStart && weekdays.includes(getISOWeekInfo(d).weekday));
+        const weekMatchesText = weekMatches.length
+          ? weekMatches.map(d => `${WEEKDAYS_MON_FIRST[getISOWeekInfo(d).weekday - 1].zh} ${parseYMD(d).d}`).join('、')
+          : `无（首次将在 ${formatMonthDayDot(firstMatch)} ${firstInfo.weekdayZh} 生成）`;
+        const isMismatch = firstMatch !== dateVal;
+
+        summaryEl.hidden = false;
+        summaryEl.classList.remove('is-error');
+        summaryEl.classList.toggle('is-warning', isMismatch);
+
+        summaryEl.innerHTML = `
+          <div>📅 <strong>${esc(effectiveStart.replace(/-/g, '/'))} (${esc(effectiveStartInfo.weekdayZh)}) 起</strong> · ${esc(freqText)} · ${esc(timeText)}</div>
+          <div class="kb-summary-meta">该周生效${weekMatches.length ? `（${weekMatches.length}天）` : ''}：${esc(weekMatchesText)}</div>
+          ${isMismatch ? `
+            <div class="kb-summary-warn">⚠️ 所选开始日 ${esc(formatMonthDayDot(dateVal))} (${esc(startInfo.weekdayZh)}) 不在重复规则内，首次将于 <strong>${esc(firstMatch.replace(/-/g, '/'))} (${esc(firstInfo.weekdayZh)})</strong> 生成。</div>
+            <div class="kb-summary-actions">
+              <button class="kb-chip-btn" type="button" data-align-start="${esc(firstMatch)}">对齐开始日到 ${esc(firstInfo.weekdayZh)} (${esc(formatMonthDayDot(firstMatch))})</button>
+              ${freq === 'custom' ? `<button class="kb-chip-btn" type="button" data-include-weekday="${startWeekday}">把${esc(startInfo.weekdayZh)}加入重复</button>` : ''}
+            </div>
+          ` : ''}
+        `;
       }
 
-      function syncCustomWeekdaysVisibility() {
-        const dateVal = document.getElementById('taskDateInput').value;
-        const freq = document.getElementById('taskRecurrenceSelect').value;
-        document.getElementById('taskCustomWeekdays').hidden = !dateVal || freq !== 'custom';
-      }
+      const syncTaskModalDateMode = syncTaskModalUI;
 
       function openTaskModal({ mode, taskId = null, defaultDate = '' }) {
         hideHoverPopover();
         const isEdit = mode === 'edit' && taskId;
         const task = isEdit ? state.tasks.find(t => t.id === taskId) : null;
         const rule = task ? getRuleForTask(task) : null;
+
+        modalCustomWeekdaysTouched = false;
+        modalManualOverrides = { categoryId: false, date: false, time: false, pinned: false, frequency: false };
+        modalLastParsedFlags = { categoryId: false, date: false, time: false, pinned: false, frequency: false };
+        modalEditingOriginalDate = task ? (task.date || '') : '';
+        modalEditingRuleStartDate = rule ? (rule.startDate || '') : '';
 
         document.getElementById('taskModalTitle').textContent = isEdit ? '编辑任务' : (defaultDate ? '添加排期任务' : '添加到灵感池');
         document.getElementById('taskIdInput').value = task ? task.id : '';
@@ -3731,14 +4093,24 @@
           : (ui.activeCategoryId !== 'all' ? ui.activeCategoryId : (state.categories[0]?.id || ''));
         populateTaskModalDropdowns(defaultCat, task ? task.goalId : '');
 
-        document.getElementById('taskDateInput').value = task ? (task.date || '') : defaultDate;
-        document.getElementById('taskTimeInput').value = task ? (task.time || '') : (defaultDate ? '10:00' : '');
+        const initDate = task ? (task.date || '') : defaultDate;
+        const initTime = task ? (task.time || '') : (defaultDate ? '10:00' : '');
+        const initFreq = rule ? rule.frequency : 'none';
+        const initPinned = task ? Boolean(task.pinned) : false;
+
+        document.getElementById('taskDateInput').value = initDate;
+        document.getElementById('taskTimeInput').value = initTime;
         document.getElementById('taskStatusSelect').value = task ? task.status : 'todo';
         document.getElementById('taskStageSelect').value = task && task.stage ? task.stage : 'idea';
-        document.getElementById('taskPinnedInput').checked = task ? Boolean(task.pinned) : false;
-        document.getElementById('taskRecurrenceSelect').value = rule ? rule.frequency : 'none';
+        document.getElementById('taskPinnedInput').checked = initPinned;
+        document.getElementById('taskRecurrenceSelect').value = initFreq;
 
-        const activeWeekdays = rule && Array.isArray(rule.weekdays) ? rule.weekdays : [1, 2, 3, 4, 5];
+        const defaultCustom = initDate
+          ? Array.from(new Set([1, 2, 3, 4, 5, getISOWeekInfo(initDate).weekday])).sort((a, b) => a - b)
+          : [1, 2, 3, 4, 5];
+        const activeWeekdays = rule && Array.isArray(rule.weekdays) && rule.weekdays.length
+          ? getRuleWeekdays('custom', rule.weekdays)
+          : defaultCustom;
         document.getElementById('taskCustomWeekdays').innerHTML = WEEKDAYS_MON_FIRST.map(w => `
           <label class="kb-chip-btn ${activeWeekdays.includes(w.num) ? 'active' : ''}" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
             <input type="checkbox" value="${w.num}" ${activeWeekdays.includes(w.num) ? 'checked' : ''} style="accent-color:#fff;" />
@@ -3748,12 +4120,15 @@
 
         document.getElementById('taskDeleteBtn').hidden = !isEdit;
 
-        const weekDates = getWeekDates(ui.activeWeekId);
-        document.getElementById('taskQuickDays').innerHTML = weekDates.map((ymd, idx) => `
-          <button class="kb-chip-btn" type="button" data-quick-date="${esc(ymd)}">${WEEKDAYS_MON_FIRST[idx].zh} ${parseYMD(ymd).d}</button>
-        `).join('');
+        modalSyncSnapshot = {
+          categoryId: document.getElementById('taskCategorySelect').value,
+          date: initDate,
+          time: initTime,
+          pinned: initPinned,
+          frequency: initFreq
+        };
 
-        syncTaskModalDateMode();
+        syncTaskModalUI();
         document.getElementById('taskModalBackdrop').hidden = false;
         setTimeout(() => document.getElementById('taskTitleInput').focus(), 20);
       }
@@ -3770,13 +4145,16 @@
             const cat = getCategory(rule.categoryId);
             const weekInstances = state.tasks.filter(t => t.ruleId === rule.id && t.date && weekDatesSet.has(t.date));
             const weekDone = weekInstances.filter(t => t.status === 'done').length;
+            const freqText = rule.frequency === 'custom'
+              ? formatWeekdaysSummaryZH(getRuleWeekdays('custom', rule.weekdays))
+              : (FREQ_LABELS[rule.frequency] || '周期');
             return `
               <div class="kb-cat-row">
                 <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
                   <span class="kb-legend-swatch" style="background:${cat.color};"></span>
                   <div style="min-width:0;display:flex;flex-direction:column;">
                     <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(rule.title)}</span>
-                    <span style="font-size:11px;color:var(--kb-muted);">${FREQ_LABELS[rule.frequency] || '周期'} · ${rule.time || '全天'} · 当周打卡 ${weekDone}/${weekInstances.length}</span>
+                    <span style="font-size:11px;color:var(--kb-muted);">${esc(freqText)} · ${rule.time || '全天'} · 当周打卡 ${weekDone}/${weekInstances.length}</span>
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -4450,41 +4828,131 @@
       // Task Modal events
       document.getElementById('taskModalClose').addEventListener('click', closeAllModals);
       document.getElementById('taskCancelBtn').addEventListener('click', closeAllModals);
-      document.getElementById('taskDateInput').addEventListener('input', syncTaskModalDateMode);
-      document.getElementById('taskRecurrenceSelect').addEventListener('change', syncCustomWeekdaysVisibility);
+
+      const onTaskDateChanged = () => {
+        modalManualOverrides.date = true;
+        modalSyncSnapshot.date = document.getElementById('taskDateInput').value.trim();
+        syncTaskModalUI();
+      };
+      document.getElementById('taskDateInput').addEventListener('input', onTaskDateChanged);
+      document.getElementById('taskDateInput').addEventListener('change', onTaskDateChanged);
+
+      const onTaskTimeChanged = () => {
+        modalManualOverrides.time = true;
+        modalSyncSnapshot.time = document.getElementById('taskTimeInput').value.trim();
+        syncTaskModalUI();
+      };
+      document.getElementById('taskTimeInput').addEventListener('input', onTaskTimeChanged);
+      document.getElementById('taskTimeInput').addEventListener('change', onTaskTimeChanged);
+
+      document.getElementById('taskCategorySelect').addEventListener('change', () => {
+        modalManualOverrides.categoryId = true;
+        modalSyncSnapshot.categoryId = document.getElementById('taskCategorySelect').value;
+      });
+
+      document.getElementById('taskPinnedInput').addEventListener('change', () => {
+        modalManualOverrides.pinned = true;
+        modalSyncSnapshot.pinned = document.getElementById('taskPinnedInput').checked;
+      });
+
+      document.getElementById('taskRecurrenceSelect').addEventListener('change', e => {
+        const freq = e.target.value;
+        modalManualOverrides.frequency = true;
+        modalSyncSnapshot.frequency = freq;
+        if (freq === 'custom' && !modalCustomWeekdaysTouched) {
+          const id = document.getElementById('taskIdInput').value;
+          const task = id ? state.tasks.find(t => t.id === id) : null;
+          const existingRule = task ? getRuleForTask(task) : null;
+          if (!(existingRule && existingRule.frequency === 'custom' && Array.isArray(existingRule.weekdays) && existingRule.weekdays.length)) {
+            const dateVal = document.getElementById('taskDateInput').value.trim();
+            const base = [1, 2, 3, 4, 5];
+            if (dateVal) base.push(getISOWeekInfo(dateVal).weekday);
+            setCustomWeekdaysSelection(Array.from(new Set(base)).sort((a, b) => a - b));
+          }
+        }
+        syncTaskModalUI();
+      });
 
       document.getElementById('taskCustomWeekdays').addEventListener('change', e => {
+        modalCustomWeekdaysTouched = true;
         const label = e.target.closest('label');
         if (label) label.classList.toggle('active', e.target.checked);
+        syncTaskModalUI();
+      });
+
+      document.getElementById('taskAllDayBtn').addEventListener('click', () => {
+        const timeInput = document.getElementById('taskTimeInput');
+        modalManualOverrides.time = true;
+        timeInput.value = timeInput.value.trim() ? '' : '10:00';
+        modalSyncSnapshot.time = timeInput.value;
+        syncTaskModalUI();
       });
 
       document.getElementById('taskTitleInput').addEventListener('input', e => {
-        const isCreating = !document.getElementById('taskIdInput').value;
-        const hintEl = document.getElementById('taskModalParseHint');
-        const val = e.target.value;
-        if (!isCreating || (!val.includes('#') && !/\d{1,2}[:：]\d{2}/.test(val) && !val.includes('!'))) {
-          hintEl.hidden = true;
-          return;
-        }
-        const parsed = parseSmartTaskInput(val, document.getElementById('taskDateInput').value || DEFAULT_TODAY);
-        hintEl.innerHTML = `<span style="color:var(--kb-muted);">提交时将自动解析：</span><span class="kb-parse-tag">${esc(parsed.categoryName)}</span>${parsed.time ? `<span class="kb-parse-tag">${esc(parsed.time)}</span>` : ''}${parsed.pinned ? `<span class="kb-parse-tag">★ 重点</span>` : ''}<span class="kb-parse-tag">${esc(parsed.title || val)}</span>`;
-        hintEl.hidden = false;
+        syncSmartTitleToForm(e.target.value);
+        syncTaskModalUI();
       });
 
       document.getElementById('taskBacklogToggleBtn').addEventListener('click', () => {
         const input = document.getElementById('taskDateInput');
-        input.value = input.value ? '' : ui.selectedDate;
-        syncTaskModalDateMode();
+        const timeInput = document.getElementById('taskTimeInput');
+        const wasBacklog = !input.value.trim();
+        input.value = wasBacklog ? (ui.selectedDate || DEFAULT_TODAY) : '';
+        if (wasBacklog && !timeInput.value.trim() && !modalManualOverrides.time) {
+          timeInput.value = '10:00';
+          modalSyncSnapshot.time = '10:00';
+        }
+        modalManualOverrides.date = true;
+        modalSyncSnapshot.date = input.value;
+        syncTaskModalUI();
       });
 
       document.getElementById('taskQuickDays').addEventListener('click', e => {
         const btn = e.target.closest('[data-quick-date]');
         if (!btn) return;
-        document.getElementById('taskDateInput').value = btn.dataset.quickDate;
-        if (!document.getElementById('taskTimeInput').value) {
-          document.getElementById('taskTimeInput').value = '10:00';
+        const dateInput = document.getElementById('taskDateInput');
+        const timeInput = document.getElementById('taskTimeInput');
+        const wasBacklog = !dateInput.value.trim();
+        dateInput.value = btn.dataset.quickDate;
+        if (wasBacklog && !timeInput.value.trim() && !modalManualOverrides.time) {
+          timeInput.value = '10:00';
+          modalSyncSnapshot.time = '10:00';
         }
-        syncTaskModalDateMode();
+        modalManualOverrides.date = true;
+        modalSyncSnapshot.date = dateInput.value;
+        syncTaskModalUI();
+      });
+
+      document.getElementById('taskRecurringStartQuickBtns').addEventListener('click', e => {
+        const btn = e.target.closest('[data-quick-date]');
+        if (!btn) return;
+        const dateInput = document.getElementById('taskDateInput');
+        dateInput.value = btn.dataset.quickDate;
+        modalManualOverrides.date = true;
+        modalSyncSnapshot.date = dateInput.value;
+        syncTaskModalUI();
+      });
+
+      document.getElementById('taskScheduleSummary').addEventListener('click', e => {
+        const alignBtn = e.target.closest('[data-align-start]');
+        if (alignBtn) {
+          const dateInput = document.getElementById('taskDateInput');
+          dateInput.value = alignBtn.dataset.alignStart;
+          modalManualOverrides.date = true;
+          modalSyncSnapshot.date = dateInput.value;
+          syncTaskModalUI();
+          return;
+        }
+        const includeBtn = e.target.closest('[data-include-weekday]');
+        if (includeBtn) {
+          const dayNum = Number(includeBtn.dataset.includeWeekday);
+          const current = getCheckedCustomWeekdays();
+          if (!current.includes(dayNum)) {
+            setCustomWeekdaysSelection([...current, dayNum].sort((a, b) => a - b));
+          }
+          modalCustomWeekdaysTouched = true;
+          syncTaskModalUI();
+        }
       });
 
       document.getElementById('taskForm').addEventListener('submit', e => {
@@ -4493,30 +4961,37 @@
         let rawTitle = document.getElementById('taskTitleInput').value.trim();
         if (!rawTitle) return;
 
-        let categoryId = document.getElementById('taskCategorySelect').value;
+        if (!id) {
+          const smart = syncSmartTitleToForm(rawTitle);
+          if (smart && smart.hasAny && smart.parsed.title) {
+            rawTitle = smart.parsed.title;
+          }
+        }
+
+        const categoryId = document.getElementById('taskCategorySelect').value;
         const goalId = document.getElementById('taskGoalSelect').value;
-        let date = document.getElementById('taskDateInput').value.trim();
-        let time = date ? document.getElementById('taskTimeInput').value.trim() : '';
+        const date = document.getElementById('taskDateInput').value.trim();
+        const time = date ? document.getElementById('taskTimeInput').value.trim() : '';
         const status = date ? document.getElementById('taskStatusSelect').value : 'todo';
         const stage = !date ? document.getElementById('taskStageSelect').value : undefined;
-        let pinned = document.getElementById('taskPinnedInput').checked;
-        let frequency = date ? document.getElementById('taskRecurrenceSelect').value : 'none';
-        const customWeekdays = Array.from(document.querySelectorAll('#taskCustomWeekdays input:checked')).map(i => Number(i.value));
+        const pinned = document.getElementById('taskPinnedInput').checked;
+        const frequency = date ? document.getElementById('taskRecurrenceSelect').value : 'none';
+        const customWeekdays = getCheckedCustomWeekdays();
 
-        if (!id && (rawTitle.includes('#') || /\d{1,2}[:：]\d{2}/.test(rawTitle) || rawTitle.includes('!'))) {
-          const parsed = parseSmartTaskInput(rawTitle, date || DEFAULT_TODAY);
-          if (parsed.title) rawTitle = parsed.title;
-          if (parsed.hasCategoryTag) categoryId = parsed.categoryId;
-          if (parsed.toBacklog) date = '';
-          else if (parsed.hasDateToken) date = parsed.date;
-          if (parsed.time) time = parsed.time;
-          if (parsed.pinned) pinned = true;
-          if (parsed.frequency !== 'none') frequency = parsed.frequency;
+        if (date && frequency === 'custom' && customWeekdays.length === 0) {
+          syncTaskModalUI();
+          showToast('请至少勾选 1 个重复星期');
+          return;
         }
+
+        let navDate = date;
 
         if (id) {
           const task = state.tasks.find(t => t.id === id);
           if (task) {
+            const originalDate = task.date || '';
+            const oldRule = getRuleForTask(task);
+
             task.title = rawTitle;
             task.categoryId = categoryId;
             task.goalId = goalId;
@@ -4531,14 +5006,38 @@
 
             // Update or attach recurring rule
             if (date && frequency !== 'none') {
-              const existingRule = getRuleForTask(task);
-              if (existingRule) {
-                existingRule.title = rawTitle;
-                existingRule.categoryId = categoryId;
-                existingRule.goalId = goalId;
-                existingRule.time = time;
-                existingRule.frequency = frequency;
-                existingRule.weekdays = customWeekdays.length ? customWeekdays : [1,2,3,4,5];
+              const normalizedWeekdays = getRuleWeekdays(frequency, customWeekdays);
+              if (oldRule) {
+                oldRule.title = rawTitle;
+                oldRule.categoryId = categoryId;
+                oldRule.goalId = goalId;
+                oldRule.time = time;
+                oldRule.frequency = frequency;
+                oldRule.weekdays = normalizedWeekdays;
+                oldRule.startDate = (date === originalDate && oldRule.startDate && oldRule.startDate < date)
+                  ? oldRule.startDate
+                  : date;
+
+                let keepId = task.id;
+                if (task.status === 'todo' && !ruleMatchesDate(oldRule, task.date)) {
+                  const firstMatch = findFirstMatchingDate(date, frequency, normalizedWeekdays);
+                  if (firstMatch) {
+                    const existingTarget = state.tasks.find(t => t.id !== task.id && t.ruleId === oldRule.id && t.date === firstMatch);
+                    if (existingTarget) {
+                      state.tasks = state.tasks.filter(t => t.id !== task.id);
+                      keepId = existingTarget.id;
+                    } else {
+                      task.date = firstMatch;
+                    }
+                    navDate = firstMatch;
+                  }
+                } else {
+                  const dupOnSameDate = state.tasks.find(t => t.id !== task.id && t.ruleId === oldRule.id && t.date === task.date);
+                  if (dupOnSameDate && dupOnSameDate.status === 'todo') {
+                    state.tasks = state.tasks.filter(t => t.id !== dupOnSameDate.id);
+                  }
+                }
+                reconcileRecurringRuleInstances(oldRule, navDate || date, keepId);
               } else {
                 const newRule = {
                   id: generateId('rule'),
@@ -4547,21 +5046,42 @@
                   goalId,
                   time,
                   frequency,
-                  weekdays: customWeekdays.length ? customWeekdays : [1,2,3,4,5],
+                  weekdays: normalizedWeekdays,
                   startDate: date,
                   active: true,
                   skipDates: []
                 };
                 state.recurringRules.push(newRule);
                 task.ruleId = newRule.id;
+                if (task.status === 'todo' && !ruleMatchesDate(newRule, task.date)) {
+                  const firstMatch = findFirstMatchingDate(date, frequency, normalizedWeekdays);
+                  if (firstMatch) {
+                    task.date = firstMatch;
+                    navDate = firstMatch;
+                  }
+                }
+                reconcileRecurringRuleInstances(newRule, navDate || date, task.id);
               }
-            } else if (task.ruleId && frequency === 'none') {
-              delete task.ruleId;
+            } else {
+              if (oldRule) {
+                oldRule.skipDates = Array.isArray(oldRule.skipDates) ? oldRule.skipDates : [];
+                if (originalDate && !oldRule.skipDates.includes(originalDate)) {
+                  oldRule.skipDates.push(originalDate);
+                }
+                delete task.ruleId;
+              }
+              if (!date) {
+                task.time = '';
+                task.status = 'todo';
+                delete task.doneAt;
+              }
             }
           }
           showToast('任务已更新');
         } else {
           if (date && frequency !== 'none') {
+            const normalizedWeekdays = getRuleWeekdays(frequency, customWeekdays);
+            const firstMatchDate = findFirstMatchingDate(date, frequency, normalizedWeekdays);
             const newRule = {
               id: generateId('rule'),
               title: rawTitle,
@@ -4569,18 +5089,32 @@
               goalId,
               time,
               frequency,
-              weekdays: customWeekdays.length ? customWeekdays : [1,2,3,4,5],
+              weekdays: normalizedWeekdays,
               startDate: date,
               active: true,
               skipDates: []
             };
             state.recurringRules.push(newRule);
-            ensureRecurringTasksForDates([date, ...getWeekDates(getISOWeekInfo(date).weekId)]);
-            if (pinned) {
-              const inst = state.tasks.find(t => t.ruleId === newRule.id && t.date === date);
-              if (inst) inst.pinned = true;
+            const datesToMaterialize = Array.from(new Set([
+              date,
+              ...getWeekDates(getISOWeekInfo(date).weekId),
+              ...(firstMatchDate ? [firstMatchDate, ...getWeekDates(getISOWeekInfo(firstMatchDate).weekId)] : []),
+              ...getWeekDates(ui.activeWeekId)
+            ]));
+            ensureRecurringTasksForDates(datesToMaterialize);
+
+            const targetDate = firstMatchDate || date;
+            navDate = targetDate;
+            const inst = state.tasks.find(t => t.ruleId === newRule.id && t.date === targetDate);
+            if (inst) {
+              if (pinned) inst.pinned = true;
+              inst.status = status;
+              if (status === 'done') inst.doneAt = new Date().toISOString();
             }
-            showToast(`已创建周期打卡任务 (${FREQ_LABELS[frequency]})`);
+            const freqLabel = frequency === 'custom' ? formatWeekdaysSummaryZH(normalizedWeekdays) : FREQ_LABELS[frequency];
+            showToast(firstMatchDate && firstMatchDate !== date
+              ? `已创建周期任务 (${freqLabel})，首次将于 ${formatMonthDayDot(firstMatchDate)} 生成`
+              : `已创建周期打卡任务 (${freqLabel})`);
           } else {
             const maxOrder = state.tasks
               .filter(t => (t.date || '') === date)
@@ -4602,9 +5136,9 @@
           }
         }
 
-        if (date) {
-          ui.selectedDate = date;
-          ui.activeWeekId = getISOWeekInfo(date).weekId;
+        if (navDate) {
+          ui.selectedDate = navDate;
+          ui.activeWeekId = getISOWeekInfo(navDate).weekId;
         }
         persistState();
         closeAllModals();
@@ -4664,7 +5198,7 @@
         if (!title) return;
         const categoryId = document.getElementById('newRuleCategorySelect').value;
         const frequency = document.getElementById('newRuleFreqSelect').value;
-        const time = document.getElementById('newRuleTimeInput').value || '21:00';
+        const time = document.getElementById('newRuleTimeInput').value.trim();
         state.recurringRules.push({
           id: generateId('rule'),
           title,
@@ -4672,7 +5206,7 @@
           goalId: '',
           time,
           frequency,
-          weekdays: frequency === 'weekdays' ? [1,2,3,4,5] : (frequency === 'weekends' ? [6,7] : [1,2,3,4,5,6,7]),
+          weekdays: getRuleWeekdays(frequency, []),
           startDate: DEFAULT_TODAY,
           active: true,
           skipDates: []
