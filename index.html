@@ -3909,29 +3909,56 @@
           }
         }
 
-        if (!hasAny) {
+        return { parsed, hasAny };
+      }
+
+      function renderTaskModalParseHint() {
+        const hintEl = document.getElementById('taskModalParseHint');
+        const isCreating = !document.getElementById('taskIdInput').value;
+        if (!isCreating) {
           hintEl.hidden = true;
-        } else {
-          const effDate = dateInput.value.trim();
-          const effTime = effDate ? timeInput.value.trim() : '';
-          const effFreq = effDate ? recSel.value : 'none';
-          const effCat = getCategory(catSel.value);
-          const effPinned = pinnedInput.checked;
-          const tags = [
-            `<span class="kb-parse-tag">${esc(effCat.name)}</span>`,
-            !effDate
-              ? `<span class="kb-parse-tag">⚡ 放入灵感池</span>`
-              : (hasDate ? `<span class="kb-parse-tag">${esc(formatMonthDayDot(effDate))}</span>` : ''),
-            effDate ? `<span class="kb-parse-tag">${effTime ? esc(effTime) : '全天'}</span>` : '',
-            effFreq !== 'none' ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${esc(FREQ_LABELS[effFreq] || '周期')}</span>` : '',
-            effPinned ? `<span class="kb-parse-tag">★ 重点</span>` : '',
-            `<span class="kb-parse-tag">${esc(parsed.title || val.trim())}</span>`
-          ].filter(Boolean).join('');
-          hintEl.innerHTML = `<span style="color:var(--kb-muted);">已同步表单：</span>${tags}`;
-          hintEl.hidden = false;
+          hintEl.innerHTML = '';
+          return;
         }
 
-        return { parsed, hasAny };
+        const val = document.getElementById('taskTitleInput').value;
+        const parsed = parseSmartTaskInput(val, modalSyncSnapshot.date || DEFAULT_TODAY);
+        const hasAny = parsed.hasCategoryTag
+          || parsed.toBacklog
+          || parsed.hasDateToken
+          || Boolean(parsed.time)
+          || Boolean(parsed.pinned)
+          || parsed.frequency !== 'none';
+
+        if (!hasAny) {
+          hintEl.hidden = true;
+          hintEl.innerHTML = '';
+          return;
+        }
+
+        const effDate = document.getElementById('taskDateInput').value.trim();
+        const effTime = effDate ? document.getElementById('taskTimeInput').value.trim() : '';
+        const effFreq = effDate ? document.getElementById('taskRecurrenceSelect').value : 'none';
+        const effCat = getCategory(document.getElementById('taskCategorySelect').value);
+        const effPinned = document.getElementById('taskPinnedInput').checked;
+        const freqLabel = effFreq === 'custom'
+          ? formatWeekdaysSummaryZH(getCheckedCustomWeekdays())
+          : (FREQ_LABELS[effFreq] || '周期');
+        const showDateTag = !effDate || parsed.toBacklog || parsed.hasDateToken || modalManualOverrides.date;
+
+        const tags = [
+          `<span class="kb-parse-tag">${esc(effCat.name)}</span>`,
+          !effDate
+            ? `<span class="kb-parse-tag">⚡ 放入灵感池</span>`
+            : (showDateTag ? `<span class="kb-parse-tag">${esc(formatMonthDayDot(effDate))}</span>` : ''),
+          effDate ? `<span class="kb-parse-tag">${effTime ? esc(effTime) : '全天'}</span>` : '',
+          effFreq !== 'none' ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${esc(freqLabel)}</span>` : '',
+          effPinned ? `<span class="kb-parse-tag">★ 重点</span>` : '',
+          `<span class="kb-parse-tag">${esc(parsed.title || val.trim())}</span>`
+        ].filter(Boolean).join('');
+
+        hintEl.innerHTML = `<span style="color:var(--kb-muted);">已同步表单：</span>${tags}`;
+        hintEl.hidden = false;
       }
 
       function syncTaskModalUI() {
@@ -4016,6 +4043,8 @@
           const cb = label.querySelector('input[type="checkbox"]');
           if (cb) label.classList.toggle('active', cb.checked);
         });
+
+        renderTaskModalParseHint();
 
         const summaryEl = document.getElementById('taskScheduleSummary');
         if (!isRecurring) {
@@ -4154,7 +4183,7 @@
                   <span class="kb-legend-swatch" style="background:${cat.color};"></span>
                   <div style="min-width:0;display:flex;flex-direction:column;">
                     <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(rule.title)}</span>
-                    <span style="font-size:11px;color:var(--kb-muted);">${esc(freqText)} · ${rule.time || '全天'} · 当周打卡 ${weekDone}/${weekInstances.length}</span>
+                    <span style="font-size:11px;color:var(--kb-muted);">${esc(freqText)} · ${esc(rule.time || '全天')} · 当周打卡 ${weekDone}/${weekInstances.length}</span>
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -4848,11 +4877,13 @@
       document.getElementById('taskCategorySelect').addEventListener('change', () => {
         modalManualOverrides.categoryId = true;
         modalSyncSnapshot.categoryId = document.getElementById('taskCategorySelect').value;
+        syncTaskModalUI();
       });
 
       document.getElementById('taskPinnedInput').addEventListener('change', () => {
         modalManualOverrides.pinned = true;
         modalSyncSnapshot.pinned = document.getElementById('taskPinnedInput').checked;
+        syncTaskModalUI();
       });
 
       document.getElementById('taskRecurrenceSelect').addEventListener('change', e => {
@@ -5017,6 +5048,10 @@
                 oldRule.startDate = (date === originalDate && oldRule.startDate && oldRule.startDate < date)
                   ? oldRule.startDate
                   : date;
+                oldRule.skipDates = Array.isArray(oldRule.skipDates) ? oldRule.skipDates : [];
+                if ((!oldRule.startDate || date >= oldRule.startDate) && normalizedWeekdays.includes(getISOWeekInfo(date).weekday)) {
+                  oldRule.skipDates = oldRule.skipDates.filter(d => d !== date);
+                }
 
                 let keepId = task.id;
                 if (task.status === 'todo' && !ruleMatchesDate(oldRule, task.date)) {
@@ -5024,8 +5059,19 @@
                   if (firstMatch) {
                     const existingTarget = state.tasks.find(t => t.id !== task.id && t.ruleId === oldRule.id && t.date === firstMatch);
                     if (existingTarget) {
-                      state.tasks = state.tasks.filter(t => t.id !== task.id);
-                      keepId = existingTarget.id;
+                      if (existingTarget.status === 'todo') {
+                        state.tasks = state.tasks.filter(t => t.id !== existingTarget.id);
+                        task.date = firstMatch;
+                        keepId = task.id;
+                      } else {
+                        existingTarget.title = rawTitle;
+                        existingTarget.categoryId = categoryId;
+                        existingTarget.goalId = goalId;
+                        existingTarget.time = time;
+                        if (pinned) existingTarget.pinned = true;
+                        state.tasks = state.tasks.filter(t => t.id !== task.id);
+                        keepId = existingTarget.id;
+                      }
                     } else {
                       task.date = firstMatch;
                     }
@@ -5033,8 +5079,23 @@
                   }
                 } else {
                   const dupOnSameDate = state.tasks.find(t => t.id !== task.id && t.ruleId === oldRule.id && t.date === task.date);
-                  if (dupOnSameDate && dupOnSameDate.status === 'todo') {
-                    state.tasks = state.tasks.filter(t => t.id !== dupOnSameDate.id);
+                  if (dupOnSameDate) {
+                    if (dupOnSameDate.status === 'todo') {
+                      state.tasks = state.tasks.filter(t => t.id !== dupOnSameDate.id);
+                      keepId = task.id;
+                    } else {
+                      dupOnSameDate.title = rawTitle;
+                      dupOnSameDate.categoryId = categoryId;
+                      dupOnSameDate.goalId = goalId;
+                      dupOnSameDate.time = time;
+                      if (pinned) dupOnSameDate.pinned = true;
+                      if (dupOnSameDate.status !== 'done' && status === 'done') {
+                        dupOnSameDate.status = 'done';
+                        if (!dupOnSameDate.doneAt) dupOnSameDate.doneAt = new Date().toISOString();
+                      }
+                      state.tasks = state.tasks.filter(t => t.id !== task.id);
+                      keepId = dupOnSameDate.id;
+                    }
                   }
                 }
                 reconcileRecurringRuleInstances(oldRule, navDate || date, keepId);
