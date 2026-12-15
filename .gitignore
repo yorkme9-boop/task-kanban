@@ -1,0 +1,40 @@
+# === 1. 隐私与密钥（绝对不能传上 GitHub）===
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+secrets/
+
+# === 2. 依赖包（体积巨大，随时可重新安装）===
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# === 3. 构建产物与本地缓存（云端会自动重新生成）===
+dist/
+build/
+out/
+.next/
+.vite/
+.cache/
+.wrangler/
+.vercel/
+
+# === 4. 日志、临时备份与本地数据库 ===
+*.log
+logs/
+*.bak
+*.old
+backups/
+*.sqlite
+*.db
+
+# === 5. Mac 系统与编辑器自动生成的杂项 ===
+.DS_Store
+.AppleDouble
+.LSOverride
+.idea/
+.vscode/

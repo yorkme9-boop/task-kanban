@@ -1,0 +1,43 @@
+# === 1. 隐私与密钥 ===
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+secrets/
+
+# === 2. 依赖包与大型缓存（避免占用 AI 上下文与 Token）===
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+dist/
+build/
+out/
+.next/
+.vite/
+.cache/
+.wrangler/
+.vercel/
+
+# === 3. 临时脚本、备份、日志与二进制大文件 ===
+scratch/
+*.log
+logs/
+*.bak
+*.old
+backups/
+*.sqlite
+*.db
+*.zip
+*.tar.gz
+*.apk
+*.aab
+
+# === 4. 系统与编辑器杂项 ===
+.DS_Store
+.AppleDouble
+.LSOverride
+.idea/
+.vscode/
