@@ -2656,8 +2656,23 @@
       }
 
       // ---------------- Recurring Rules Materialization (Idempotent) ----------------
+      function ruleNaturallyMatchesDate(rule, ymd) {
+        if (!rule || !ymd) return false;
+        if (rule.startDate && ymd < rule.startDate) return false;
+        if (rule.endDate && ymd > rule.endDate) return false;
+        const weekday = getISOWeekInfo(ymd).weekday; // 1 (Mon) .. 7 (Sun)
+        switch (rule.frequency) {
+          case 'daily': return true;
+          case 'weekdays': return weekday >= 1 && weekday <= 5;
+          case 'weekends': return weekday === 6 || weekday === 7;
+          case 'custom': return Array.isArray(rule.weekdays) && rule.weekdays.includes(weekday);
+          default: return false;
+        }
+      }
+
       function markRuleSkipDate(rule, ymd) {
         if (!rule || !ymd) return;
+        if (!ruleNaturallyMatchesDate(rule, ymd)) return;
         rule.skipDates = Array.isArray(rule.skipDates) ? rule.skipDates : [];
         if (!rule.skipDates.includes(ymd)) rule.skipDates.push(ymd);
       }
@@ -2668,18 +2683,9 @@
       }
 
       function ruleMatchesDate(rule, ymd) {
-        if (!rule.active) return false;
-        if (rule.startDate && ymd < rule.startDate) return false;
-        if (rule.endDate && ymd > rule.endDate) return false;
+        if (!rule || !rule.active) return false;
         if (Array.isArray(rule.skipDates) && rule.skipDates.includes(ymd)) return false;
-        const weekday = getISOWeekInfo(ymd).weekday; // 1 (Mon) .. 7 (Sun)
-        switch (rule.frequency) {
-          case 'daily': return true;
-          case 'weekdays': return weekday >= 1 && weekday <= 5;
-          case 'weekends': return weekday === 6 || weekday === 7;
-          case 'custom': return Array.isArray(rule.weekdays) && rule.weekdays.includes(weekday);
-          default: return false;
-        }
+        return ruleNaturallyMatchesDate(rule, ymd);
       }
 
       function ensureRecurringTasksForDates(dates) {
@@ -2762,11 +2768,12 @@
         return `每${list.map(n => WEEKDAYS_MON_FIRST[n - 1].zh).join('、')}`;
       }
 
-      function reconcileRecurringRuleInstances(rule, referenceDate, keepTaskId = null) {
+      function reconcileRecurringRuleInstances(rule, referenceDate, keepTaskId = null, { unskipRef = true } = {}) {
         if (!rule) return;
         rule.skipDates = Array.isArray(rule.skipDates) ? rule.skipDates : [];
         const allowedWeekdays = getRuleWeekdays(rule.frequency, rule.weekdays);
         if (
+          unskipRef &&
           referenceDate &&
           (!rule.startDate || referenceDate >= rule.startDate) &&
           (!rule.endDate || referenceDate <= rule.endDate) &&
@@ -2778,8 +2785,12 @@
         state.tasks = state.tasks.filter(t => {
           if (t.ruleId !== rule.id) return true;
           if (t.id !== keepTaskId && t.status === 'todo') {
+            const outOfDateBounds = Boolean(
+              (rule.startDate && t.date < rule.startDate) ||
+              (rule.endDate && t.date > rule.endDate)
+            );
             const wasManuallyMoved = Boolean(t.rolledFrom || t.rescheduledFrom);
-            if (!wasManuallyMoved && !ruleMatchesDate(rule, t.date)) return false;
+            if (outOfDateBounds || (!wasManuallyMoved && !ruleMatchesDate(rule, t.date))) return false;
             t.title = rule.title;
             t.categoryId = rule.categoryId;
             t.goalId = rule.goalId || '';
@@ -3177,9 +3188,17 @@
             } else if (task.status === 'doing' && existingTarget.status === 'todo') {
               existingTarget.status = 'doing';
             }
-            if ((isRollover || (oldDate && oldDate < DEFAULT_TODAY)) && existingTarget.status !== 'done') {
-              existingTarget.rolledFrom = existingTarget.rolledFrom || task.rolledFrom || oldDate;
+            const candidateRoll = task.rolledFrom || oldDate;
+            if (
+              (isRollover || (oldDate && oldDate < DEFAULT_TODAY)) &&
+              existingTarget.status !== 'done' &&
+              candidateRoll &&
+              candidateRoll !== targetDate
+            ) {
+              existingTarget.rolledFrom = existingTarget.rolledFrom || candidateRoll;
             }
+            if (existingTarget.rolledFrom === targetDate) delete existingTarget.rolledFrom;
+            if (existingTarget.rescheduledFrom === targetDate) delete existingTarget.rescheduledFrom;
             if (targetOrder !== null) existingTarget.order = targetOrder;
             state.tasks = state.tasks.filter(t => t.id !== task.id);
             return { merged: true, sameDay: false, wasBacklog };
@@ -3187,10 +3206,24 @@
         }
 
         if (isRollover && oldDate) {
-          task.rolledFrom = task.rolledFrom || oldDate;
-        } else if (rule && oldDate) {
-          task.rescheduledFrom = task.rescheduledFrom || oldDate;
+          const originRoll = task.rolledFrom || oldDate;
+          if (originRoll !== targetDate) task.rolledFrom = originRoll;
+          else delete task.rolledFrom;
+        } else if (task.rolledFrom && task.rolledFrom === targetDate) {
+          delete task.rolledFrom;
         }
+
+        if (rule && oldDate && !isRollover) {
+          const originResched = task.rescheduledFrom || oldDate;
+          if (originResched === targetDate || ruleNaturallyMatchesDate(rule, targetDate)) {
+            delete task.rescheduledFrom;
+          } else {
+            task.rescheduledFrom = originResched;
+          }
+        } else if (task.rescheduledFrom === targetDate) {
+          delete task.rescheduledFrom;
+        }
+
         task.date = targetDate;
         if (targetOrder !== null) {
           task.order = targetOrder;
@@ -4510,6 +4543,7 @@
 
       let activeScheduleTaskId = null;
       function openScheduleModal(taskId) {
+        hideHoverPopover();
         const task = state.tasks.find(t => t.id === taskId);
         if (!task) return;
         activeScheduleTaskId = taskId;
@@ -4551,6 +4585,7 @@
       }
 
       function openCategoryModal() {
+        hideHoverPopover();
         document.getElementById('newCategoryNameInput').value = '';
         renderCategoryManagerModal();
         document.getElementById('categoryModalBackdrop').hidden = false;
@@ -4558,6 +4593,7 @@
       }
 
       function openGoalModal(goalId = null) {
+        hideHoverPopover();
         const isEdit = Boolean(goalId);
         const goal = isEdit ? state.goals.find(g => g.id === goalId) : null;
         document.getElementById('goalModalTitle').textContent = isEdit ? '编辑本周核心任务' : '添加本周核心任务 (Key Focus)';
@@ -5430,6 +5466,10 @@
             task.time = time;
             task.status = status;
             task.pinned = pinned;
+            if (date !== originalDate) {
+              delete task.rolledFrom;
+              delete task.rescheduledFrom;
+            }
             if (stage) task.stage = stage;
             else delete task.stage;
             if (status === 'done' && !task.doneAt) task.doneAt = new Date().toISOString();
@@ -5460,7 +5500,8 @@
                 }
 
                 let keepId = task.id;
-                const preserveMovedDate = date === originalDate && Boolean(task.rolledFrom || task.rescheduledFrom);
+                const isAfterEndDate = Boolean(endDate && task.date > endDate);
+                const preserveMovedDate = !isAfterEndDate && date === originalDate && Boolean(task.rolledFrom || task.rescheduledFrom);
                 if (!preserveMovedDate && task.status === 'todo' && !ruleMatchesDate(oldRule, task.date)) {
                   const firstMatch = findFirstMatchingDate(date, frequency, normalizedWeekdays, endDate);
                   if (firstMatch) {
@@ -5485,6 +5526,9 @@
                       task.date = firstMatch;
                     }
                     navDate = firstMatch;
+                  } else if (isAfterEndDate) {
+                    keepId = null;
+                    navDate = endDate;
                   }
                 } else {
                   const dupOnSameDate = state.tasks.find(t => t.id !== task.id && t.ruleId === oldRule.id && t.date === task.date);
@@ -5509,7 +5553,9 @@
                     }
                   }
                 }
-                reconcileRecurringRuleInstances(oldRule, navDate || date, keepId);
+                if (task.rolledFrom === task.date) delete task.rolledFrom;
+                if (task.rescheduledFrom === task.date) delete task.rescheduledFrom;
+                reconcileRecurringRuleInstances(oldRule, navDate || date, keepId, { unskipRef: Boolean(keepId) });
               } else {
                 const newRule = {
                   id: generateId('rule'),
@@ -5534,6 +5580,8 @@
                     navDate = firstMatch;
                   }
                 }
+                if (task.rolledFrom === task.date) delete task.rolledFrom;
+                if (task.rescheduledFrom === task.date) delete task.rescheduledFrom;
                 reconcileRecurringRuleInstances(newRule, navDate || date, task.id);
               }
             } else {
@@ -5547,6 +5595,9 @@
                 delete task.doneAt;
                 delete task.rolledFrom;
                 delete task.rescheduledFrom;
+              } else {
+                if (task.rolledFrom === task.date) delete task.rolledFrom;
+                if (task.rescheduledFrom === task.date) delete task.rescheduledFrom;
               }
             }
           }
@@ -5646,7 +5697,7 @@
           const r = state.recurringRules.find(item => item.id === clearEndBtn.dataset.clearRuleEndId);
           if (r) {
             r.endDate = '';
-            reconcileRecurringRuleInstances(r, DEFAULT_TODAY);
+            reconcileRecurringRuleInstances(r, DEFAULT_TODAY, null, { unskipRef: false });
             persistState();
             renderRecurringModal();
             render();
@@ -5685,13 +5736,19 @@
         if (!r) return;
         if (hasPartialBadInput(endInput)) return;
         const newEnd = endInput.value.trim();
-        if (newEnd && r.startDate && newEnd < r.startDate) {
-          showToast(`截止日期不能早于开始日期 (${formatMonthDayDot(r.startDate)})`);
+        const baseStart = r.startDate || DEFAULT_TODAY;
+        if (newEnd && newEnd < baseStart) {
+          showToast(`截止日期不能早于开始日期 (${formatMonthDayDot(baseStart)})`);
+          endInput.value = r.endDate || '';
+          return;
+        }
+        if (newEnd && !findFirstMatchingDate(baseStart, r.frequency, r.weekdays, newEnd)) {
+          showToast('起止日期范围内没有匹配的重复星期，请延后截止日期');
           endInput.value = r.endDate || '';
           return;
         }
         r.endDate = newEnd;
-        reconcileRecurringRuleInstances(r, DEFAULT_TODAY);
+        reconcileRecurringRuleInstances(r, DEFAULT_TODAY, null, { unskipRef: false });
         persistState();
         renderRecurringModal();
         render();
@@ -5717,10 +5774,16 @@
           endInput.focus();
           return;
         }
+        const frequency = document.getElementById('newRuleFreqSelect').value;
+        const weekdays = getRuleWeekdays(frequency, []);
+        if (endDate && !findFirstMatchingDate(DEFAULT_TODAY, frequency, weekdays, endDate)) {
+          showToast('今天至截止日期范围内没有匹配的重复星期，请延后截止日期');
+          endInput.focus();
+          return;
+        }
         const noteEl = document.getElementById('newRuleNoteInput');
         const note = noteEl ? noteEl.value.trim() : '';
         const categoryId = document.getElementById('newRuleCategorySelect').value;
-        const frequency = document.getElementById('newRuleFreqSelect').value;
         const time = timeInput.value.trim();
         state.recurringRules.push({
           id: generateId('rule'),
@@ -5730,7 +5793,7 @@
           goalId: '',
           time,
           frequency,
-          weekdays: getRuleWeekdays(frequency, []),
+          weekdays,
           startDate: DEFAULT_TODAY,
           endDate,
           active: true,
