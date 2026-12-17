@@ -611,6 +611,19 @@
       font-weight: 500;
     }
 
+    .kb-today-task-note {
+      font-size: 12.5px;
+      color: var(--kb-text-secondary);
+      line-height: 1.48;
+      white-space: pre-line;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .kb-today-task.is-done .kb-today-task-note { color: var(--kb-faint); }
+
     .kb-today-task-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12px; }
     .kb-time-text { font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -1045,6 +1058,7 @@
     .kb-doing-dot { width: 6px; height: 6px; border-radius: 50%; background: #F59E0B; display: inline-block; }
     .kb-star-mini { color: var(--kb-amber); font-size: 11px; line-height: 1; }
     .kb-repeat-mini { color: var(--kb-blue); font-size: 10.5px; line-height: 1; }
+    .kb-note-mini { color: var(--kb-muted); display: inline-flex; align-items: center; line-height: 1; flex-shrink: 0; }
 
     .kb-col-add-btn {
       width: 100%;
@@ -1071,8 +1085,8 @@
       position: fixed;
       z-index: 1250;
       pointer-events: none;
-      max-width: 300px;
-      min-width: 210px;
+      max-width: 330px;
+      min-width: 220px;
       background: var(--kb-card);
       border: 1px solid var(--kb-border-strong);
       border-radius: 12px;
@@ -1089,6 +1103,19 @@
     .kb-hover-popover.visible { opacity: 1; transform: translateY(0); }
     .kb-hover-popover[hidden] { display: none; }
     .kb-popover-title { font-size: 13px; font-weight: 700; color: var(--kb-text); line-height: 1.4; word-break: break-word; }
+    .kb-popover-note {
+      font-size: 12px;
+      color: var(--kb-text-secondary);
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 160px;
+      overflow-y: auto;
+    }
     .kb-popover-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
     .kb-popover-hint { font-size: 11px; color: var(--kb-faint); padding-top: 3px; border-top: 1px solid var(--kb-border); }
 
@@ -1332,6 +1359,19 @@
       background: var(--kb-card);
     }
     .kb-textarea { resize: vertical; min-height: 140px; line-height: 1.55; }
+    .kb-note-textarea { min-height: 64px; max-height: 180px; font-size: 12.5px; line-height: 1.5; }
+    .kb-field[hidden] { display: none !important; }
+    .kb-rule-end-input {
+      border: 1px solid var(--kb-border);
+      background: var(--kb-surface);
+      color: var(--kb-text-secondary);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      height: 26px;
+      outline: none;
+    }
+    .kb-rule-end-input:focus { border-color: var(--kb-blue); background: var(--kb-card); }
 
     .kb-quick-days { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
     .kb-quick-days[hidden] { display: none; }
@@ -1531,12 +1571,16 @@
         <h2 id="taskModalTitle" class="kb-modal-title">添加任务</h2>
         <button id="taskModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
       </div>
-      <form id="taskForm" class="kb-form-grid">
+      <form id="taskForm" class="kb-form-grid" novalidate>
         <input id="taskIdInput" type="hidden" />
         <div class="kb-field">
           <label class="kb-label" for="taskTitleInput">任务名称 *（支持如 #AI 14:00 模型测试 快捷解析）</label>
           <input id="taskTitleInput" class="kb-input" type="text" required placeholder="例如：#AI 14:00 模型测试 或 跨境电商选品与店铺上新" maxlength="120" />
           <div id="taskModalParseHint" class="kb-parse-preview" hidden></div>
+        </div>
+        <div class="kb-field">
+          <label class="kb-label" for="taskNoteInput">备注说明（选填，让标题保持简洁，具体细节记录在这里）</label>
+          <textarea id="taskNoteInput" class="kb-textarea kb-note-textarea" rows="2" maxlength="1000" placeholder="补充具体执行细节、参数指标、参考链接或拆解步骤…"></textarea>
         </div>
         <div class="kb-field-row">
           <div class="kb-field">
@@ -1598,6 +1642,14 @@
           </div>
         </div>
         <div id="taskCustomWeekdays" class="kb-quick-days" hidden></div>
+        <div class="kb-field" id="taskRecurringEndField" hidden>
+          <div class="kb-field-head">
+            <label class="kb-label" for="taskEndDateInput">截止日期（留空 = 长期有效）</label>
+            <button id="taskEndDateClearBtn" class="kb-chip-btn active" type="button">长期有效 ✓</button>
+          </div>
+          <input id="taskEndDateInput" class="kb-input" type="date" />
+          <div id="taskRecurringEndQuickBtns" class="kb-quick-days"></div>
+        </div>
         <div id="taskScheduleSummary" class="kb-schedule-summary" hidden></div>
         <div class="kb-field">
           <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0;">
@@ -1625,10 +1677,10 @@
       </div>
       <div class="kb-form-grid">
         <div style="font-size:12.5px;color:var(--kb-muted);">
-          开启的周期规则会在进入对应日期或周看板时自动生成打卡任务（例如每日「阅读30分钟」），并统计当周完成次数。
+          开启的周期规则会在进入对应日期或周看板时自动生成打卡任务（支持设置截止日期与备注），并统计当周完成次数。
         </div>
         <div id="recurringListContainer" class="kb-cat-list" style="max-height:240px;"></div>
-        <form id="recurringAddForm" class="kb-form-grid" style="padding-top:12px;border-top:1px solid var(--kb-border);">
+        <form id="recurringAddForm" class="kb-form-grid" novalidate style="padding-top:12px;border-top:1px solid var(--kb-border);">
           <div class="kb-field-row">
             <div class="kb-field">
               <label class="kb-label" for="newRuleTitleInput">新增周期任务名称 *</label>
@@ -1651,6 +1703,16 @@
             <div class="kb-field">
               <label class="kb-label" for="newRuleTimeInput">打卡时间</label>
               <input id="newRuleTimeInput" class="kb-input" type="time" value="21:00" />
+            </div>
+          </div>
+          <div class="kb-field-row">
+            <div class="kb-field">
+              <label class="kb-label" for="newRuleEndDateInput">截止日期（留空 = 长期有效）</label>
+              <input id="newRuleEndDateInput" class="kb-input" type="date" />
+            </div>
+            <div class="kb-field">
+              <label class="kb-label" for="newRuleNoteInput">备注说明（选填）</label>
+              <input id="newRuleNoteInput" class="kb-input" type="text" placeholder="补充执行细节或打卡要求…" maxlength="500" />
             </div>
           </div>
           <div class="kb-modal-foot" style="border-top:none;padding-top:4px;">
@@ -2455,6 +2517,60 @@
         }
       }
 
+      function getMonthEndYMD(ymd) {
+        const { y, m } = parseYMD(ymd);
+        return formatYMDFromUTC(new Date(Date.UTC(y, m, 0)));
+      }
+
+      function hasPartialBadInput(el) {
+        return Boolean(el && !el.value && el.validity && el.validity.badInput);
+      }
+
+      function forceClearTemporalInput(el, tempValidValue = '2000-01-01') {
+        if (!el) return;
+        if (el.validity && el.validity.badInput) {
+          el.value = tempValidValue;
+        }
+        el.value = '';
+      }
+
+      function dedupeRecurringTasksInState(targetState) {
+        if (!targetState || !Array.isArray(targetState.tasks)) return false;
+        const groups = new Map();
+        for (const t of targetState.tasks) {
+          if (t && t.ruleId && t.date) {
+            const key = `${t.ruleId}::${t.date}`;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(t);
+          }
+        }
+        const statusRank = s => (s === 'done' ? 3 : (s === 'doing' ? 2 : 1));
+        const dropIds = new Set();
+        for (const list of groups.values()) {
+          if (list.length <= 1) continue;
+          const sorted = [...list].sort((a, b) => {
+            const sr = statusRank(b.status) - statusRank(a.status);
+            if (sr !== 0) return sr;
+            const pr = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+            if (pr !== 0) return pr;
+            const nr = Number(Boolean(b.note)) - Number(Boolean(a.note));
+            if (nr !== 0) return nr;
+            return (a.order || 0) - (b.order || 0);
+          });
+          const keep = sorted[0];
+          for (let i = 1; i < sorted.length; i++) {
+            const dup = sorted[i];
+            if (dup.pinned) keep.pinned = true;
+            if (!keep.note && dup.note) keep.note = dup.note;
+            if (!keep.rolledFrom && dup.rolledFrom && keep.status !== 'done') keep.rolledFrom = dup.rolledFrom;
+            dropIds.add(dup.id);
+          }
+        }
+        if (!dropIds.size) return false;
+        targetState.tasks = targetState.tasks.filter(t => !dropIds.has(t.id));
+        return true;
+      }
+
       function loadState() {
         try {
           const raw = safeStorageGet(STORAGE_KEY);
@@ -2463,13 +2579,17 @@
           if (!parsed || !Array.isArray(parsed.categories) || !Array.isArray(parsed.tasks)) {
             return createCleanState();
           }
-          return {
+          const loaded = {
             categories: parsed.categories,
             goals: Array.isArray(parsed.goals) ? parsed.goals : [],
             tasks: parsed.tasks,
             recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
             weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {}
           };
+          if (dedupeRecurringTasksInState(loaded)) {
+            safeStorageSet(STORAGE_KEY, JSON.stringify(loaded));
+          }
+          return loaded;
         } catch {
           return createCleanState();
         }
@@ -2536,9 +2656,21 @@
       }
 
       // ---------------- Recurring Rules Materialization (Idempotent) ----------------
+      function markRuleSkipDate(rule, ymd) {
+        if (!rule || !ymd) return;
+        rule.skipDates = Array.isArray(rule.skipDates) ? rule.skipDates : [];
+        if (!rule.skipDates.includes(ymd)) rule.skipDates.push(ymd);
+      }
+
+      function unmarkRuleSkipDate(rule, ymd) {
+        if (!rule || !ymd || !Array.isArray(rule.skipDates)) return;
+        rule.skipDates = rule.skipDates.filter(d => d !== ymd);
+      }
+
       function ruleMatchesDate(rule, ymd) {
         if (!rule.active) return false;
         if (rule.startDate && ymd < rule.startDate) return false;
+        if (rule.endDate && ymd > rule.endDate) return false;
         if (Array.isArray(rule.skipDates) && rule.skipDates.includes(ymd)) return false;
         const weekday = getISOWeekInfo(ymd).weekday; // 1 (Mon) .. 7 (Sun)
         switch (rule.frequency) {
@@ -2564,6 +2696,7 @@
               state.tasks.push({
                 id: generateId('t-rec'),
                 title: rule.title,
+                ...(rule.note ? { note: rule.note } : {}),
                 categoryId: rule.categoryId,
                 goalId: rule.goalId || '',
                 date: ymd,
@@ -2598,12 +2731,13 @@
         }
       }
 
-      function findFirstMatchingDate(startDate, frequency, customWeekdays) {
+      function findFirstMatchingDate(startDate, frequency, customWeekdays, endDate = '') {
         if (!startDate || frequency === 'none') return '';
         const allowed = getRuleWeekdays(frequency, customWeekdays);
         if (!allowed.length) return '';
         for (let offset = 0; offset < 7; offset++) {
           const cand = addDaysYMD(startDate, offset);
+          if (endDate && cand > endDate) return '';
           if (allowed.includes(getISOWeekInfo(cand).weekday)) return cand;
         }
         return '';
@@ -2632,24 +2766,32 @@
         if (!rule) return;
         rule.skipDates = Array.isArray(rule.skipDates) ? rule.skipDates : [];
         const allowedWeekdays = getRuleWeekdays(rule.frequency, rule.weekdays);
-        if (referenceDate && (!rule.startDate || referenceDate >= rule.startDate) && allowedWeekdays.includes(getISOWeekInfo(referenceDate).weekday)) {
+        if (
+          referenceDate &&
+          (!rule.startDate || referenceDate >= rule.startDate) &&
+          (!rule.endDate || referenceDate <= rule.endDate) &&
+          allowedWeekdays.includes(getISOWeekInfo(referenceDate).weekday)
+        ) {
           rule.skipDates = rule.skipDates.filter(d => d !== referenceDate);
         }
 
         state.tasks = state.tasks.filter(t => {
           if (t.ruleId !== rule.id) return true;
           if (t.id !== keepTaskId && t.status === 'todo') {
-            if (!ruleMatchesDate(rule, t.date)) return false;
+            const wasManuallyMoved = Boolean(t.rolledFrom || t.rescheduledFrom);
+            if (!wasManuallyMoved && !ruleMatchesDate(rule, t.date)) return false;
             t.title = rule.title;
             t.categoryId = rule.categoryId;
             t.goalId = rule.goalId || '';
             t.time = rule.time || '';
+            if (rule.note) t.note = rule.note;
+            else delete t.note;
           }
           return true;
         });
 
         const baseDate = rule.startDate || referenceDate || DEFAULT_TODAY;
-        const firstMatch = findFirstMatchingDate(baseDate, rule.frequency, rule.weekdays);
+        const firstMatch = findFirstMatchingDate(baseDate, rule.frequency, rule.weekdays, rule.endDate || '');
         const dateSet = new Set([
           ...(referenceDate ? [referenceDate, ...getWeekDates(getISOWeekInfo(referenceDate).weekId)] : []),
           ...(rule.startDate ? [rule.startDate, ...getWeekDates(getISOWeekInfo(rule.startDate).weekId)] : []),
@@ -2940,22 +3082,29 @@
         const cat = getCategory(task.categoryId);
         const goal = task.goalId ? state.goals.find(g => g.id === task.goalId) : null;
         const rule = getRuleForTask(task);
+        const isBacklog = !task.date;
         const isOverdue = Boolean(task.date && task.date < DEFAULT_TODAY && task.status !== 'done');
-        const statusLabel = task.status === 'done' ? '已完成' : (task.status === 'doing' ? '进行中' : '待办');
+        const stageObj = isBacklog ? (STAGES.find(s => s.key === (task.stage || 'idea')) || STAGES[0]) : null;
+        const statusLabel = isBacklog
+          ? stageObj.label
+          : (task.status === 'done' ? '已完成' : (task.status === 'doing' ? '进行中' : '待办'));
+        const noteText = String(task.note || (rule && rule.note) || '').trim();
+        const ruleEndSuffix = rule && rule.endDate ? ` · 至 ${formatMonthDayDot(rule.endDate)} 止` : '';
 
         popoverEl.innerHTML = `
           <div class="kb-popover-title">${esc(task.title)}</div>
+          ${noteText ? `<div class="kb-popover-note">${esc(noteText)}</div>` : ''}
           <div class="kb-popover-meta">
             <span class="kb-badge" style="background:${cat.color}1A;color:${cat.color};">${esc(cat.name)}</span>
             <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-text-secondary);border:1px solid var(--kb-border);">${esc(task.date || '灵感池')}${task.time ? ` ${esc(task.time)}` : ''}</span>
-            <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-muted);border:1px solid var(--kb-border);">${statusLabel}</span>
+            <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-muted);border:1px solid var(--kb-border);">${esc(statusLabel)}</span>
             ${task.pinned ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
-            ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${FREQ_LABELS[rule.frequency] || '周期'}</span>` : ''}
+            ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${esc(FREQ_LABELS[rule.frequency] || '周期')}${esc(ruleEndSuffix)}</span>` : ''}
             ${isOverdue ? `<span class="kb-badge kb-badge-overdue">🔴 逾期未完成</span>` : ''}
             ${task.rolledFrom ? `<span class="kb-badge kb-badge-rolled">↪ 顺延自 ${formatMonthDayDot(task.rolledFrom)}</span>` : ''}
             ${goal ? `<span class="kb-goal-chip">🎯 ${esc(goal.title)}</span>` : ''}
           </div>
-          <div class="kb-popover-hint">点击卡片编辑详情 · 拖拽可跨天改期</div>
+          <div class="kb-popover-hint">${isBacklog ? '点击编辑标题与备注 · 拖拽到左侧日期列排期' : '点击卡片编辑标题与备注 · 拖拽可跨天改期'}</div>
         `;
         popoverEl.hidden = false;
 
@@ -3007,29 +3156,75 @@
         showToast(task.pinned ? '⭐ 已设为当日重点并置顶' : '已取消当日重点');
       }
 
+      function relocateTaskToDate(task, targetDate, { targetOrder = null, isRollover = false } = {}) {
+        const oldDate = task.date || '';
+        if (oldDate === targetDate) {
+          if (targetOrder !== null) task.order = targetOrder;
+          return { merged: false, sameDay: true, wasBacklog: false };
+        }
+        const wasBacklog = !oldDate;
+        const rule = getRuleForTask(task);
+        if (rule) {
+          if (oldDate) markRuleSkipDate(rule, oldDate);
+          if (targetDate) unmarkRuleSkipDate(rule, targetDate);
+          const existingTarget = state.tasks.find(t => t.id !== task.id && t.ruleId === rule.id && t.date === targetDate);
+          if (existingTarget) {
+            if (task.pinned) existingTarget.pinned = true;
+            if (task.note && !existingTarget.note) existingTarget.note = task.note;
+            if (task.status === 'done' && existingTarget.status !== 'done') {
+              existingTarget.status = 'done';
+              existingTarget.doneAt = task.doneAt || new Date().toISOString();
+            } else if (task.status === 'doing' && existingTarget.status === 'todo') {
+              existingTarget.status = 'doing';
+            }
+            if ((isRollover || (oldDate && oldDate < DEFAULT_TODAY)) && existingTarget.status !== 'done') {
+              existingTarget.rolledFrom = existingTarget.rolledFrom || task.rolledFrom || oldDate;
+            }
+            if (targetOrder !== null) existingTarget.order = targetOrder;
+            state.tasks = state.tasks.filter(t => t.id !== task.id);
+            return { merged: true, sameDay: false, wasBacklog };
+          }
+        }
+
+        if (isRollover && oldDate) {
+          task.rolledFrom = task.rolledFrom || oldDate;
+        } else if (rule && oldDate) {
+          task.rescheduledFrom = task.rescheduledFrom || oldDate;
+        }
+        task.date = targetDate;
+        if (targetOrder !== null) {
+          task.order = targetOrder;
+        } else {
+          const dayTasks = state.tasks.filter(t => t.date === targetDate && t.id !== task.id);
+          const maxOrder = dayTasks.reduce((m, t) => Math.max(m, t.order || 0), 0);
+          task.order = maxOrder + 1;
+        }
+        if (wasBacklog) {
+          delete task.stage;
+          if (!task.time) task.time = '10:00';
+        }
+        return { merged: false, sameDay: false, wasBacklog };
+      }
+
       function rolloverTaskToToday(taskId) {
         const task = state.tasks.find(t => t.id === taskId);
         if (!task) return;
-        const oldDate = task.date;
-        const maxOrder = state.tasks.filter(t => t.date === DEFAULT_TODAY).reduce((m, t) => Math.max(m, t.order || 0), 0);
-        task.rolledFrom = task.rolledFrom || oldDate;
-        task.date = DEFAULT_TODAY;
-        task.order = maxOrder + 1;
+        const res = relocateTaskToDate(task, DEFAULT_TODAY, { isRollover: true });
+        normalizeDayOrder(DEFAULT_TODAY);
         persistState();
         render();
-        showToast(`已顺延至今天 (${formatMonthDayDot(DEFAULT_TODAY)})`);
+        showToast(res.merged
+          ? `已合并至今天的周期打卡 (${formatMonthDayDot(DEFAULT_TODAY)})`
+          : `已顺延至今天 (${formatMonthDayDot(DEFAULT_TODAY)})`);
       }
 
       function rolloverAllOverdueToToday() {
         const overdue = selectOverdueTasks(DEFAULT_TODAY);
         if (!overdue.length) return;
-        let maxOrder = state.tasks.filter(t => t.date === DEFAULT_TODAY).reduce((m, t) => Math.max(m, t.order || 0), 0);
         for (const task of overdue) {
-          task.rolledFrom = task.rolledFrom || task.date;
-          task.date = DEFAULT_TODAY;
-          maxOrder += 1;
-          task.order = maxOrder;
+          relocateTaskToDate(task, DEFAULT_TODAY, { isRollover: true });
         }
+        normalizeDayOrder(DEFAULT_TODAY);
         ui.rolloverBannerDismissed = false;
         ui.rolloverExpanded = false;
         persistState();
@@ -3056,33 +3251,34 @@
       function scheduleTaskToDate(taskId, targetDate, targetOrder = null) {
         const task = state.tasks.find(t => t.id === taskId);
         if (!task) return;
-        const wasBacklog = !task.date;
-        task.date = targetDate;
-        if (targetOrder !== null) {
-          task.order = targetOrder;
-        } else {
-          const dayTasks = state.tasks.filter(t => t.date === targetDate && t.id !== task.id);
-          const maxOrder = dayTasks.reduce((m, t) => Math.max(m, t.order || 0), 0);
-          task.order = maxOrder + 1;
-        }
-        if (wasBacklog) {
-          delete task.stage;
-          if (!task.time) task.time = '10:00';
-        }
+        const res = relocateTaskToDate(task, targetDate, { targetOrder, isRollover: false });
         normalizeDayOrder(targetDate);
         persistState();
         render();
+        if (res.sameDay) return;
         const info = formatDayHeaderZH(targetDate);
-        showToast(wasBacklog ? `已排期至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)})` : `已改期至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)})`);
+        if (res.merged) {
+          showToast(`已合并至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)}) 的周期任务`);
+        } else {
+          showToast(res.wasBacklog
+            ? `已排期至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)})`
+            : `已改期至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)})`);
+        }
       }
 
       function moveTaskToBacklog(taskId) {
         const task = state.tasks.find(t => t.id === taskId);
         if (!task) return;
+        if (task.ruleId && task.date) {
+          const rule = getRuleForTask(task);
+          markRuleSkipDate(rule, task.date);
+        }
         task.date = '';
         task.time = '';
         task.status = 'todo';
         delete task.doneAt;
+        delete task.rolledFrom;
+        delete task.rescheduledFrom;
         task.pinned = false;
         delete task.ruleId;
         task.stage = task.stage || 'idea';
@@ -3284,6 +3480,8 @@
               const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && !isDone);
               const goal = t.goalId ? goalMap.get(t.goalId) : null;
               const rule = getRuleForTask(t);
+              const noteText = String(t.note || (rule && rule.note) || '').trim();
+              const ruleEndSuffix = rule && rule.endDate ? ` · 至 ${formatMonthDayDot(rule.endDate)} 止` : '';
               const checkStyle = isDone
                 ? `background:${cat.color};border-color:${cat.color};`
                 : `border-color:${cat.color}88;`;
@@ -3304,11 +3502,12 @@
                       ${isOverdue ? `<span class="kb-overdue-dot" title="过去日期未完成任务"></span>` : ''}
                       <span class="kb-today-task-title">${esc(t.title)}</span>
                       ${t.pinned ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
-                      ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${FREQ_LABELS[rule.frequency] || '周期'}</span>` : ''}
+                      ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${esc(FREQ_LABELS[rule.frequency] || '周期')}${esc(ruleEndSuffix)}</span>` : ''}
                       ${isDoing ? `<span class="kb-badge kb-badge-doing">进行中</span>` : ''}
                       ${isOverdue ? `<span class="kb-badge kb-badge-overdue">逾期未完成</span>` : ''}
                       ${t.rolledFrom ? `<span class="kb-badge kb-badge-rolled">↪ 顺延自 ${formatMonthDayDot(t.rolledFrom)}</span>` : ''}
                     </div>
+                    ${noteText ? `<div class="kb-today-task-note">${esc(noteText)}</div>` : ''}
                     <div class="kb-today-task-meta">
                       ${t.time ? `<span class="kb-time-text" style="color:${cat.color};">${esc(t.time)}</span>` : `<span class="kb-time-text" style="color:var(--kb-faint);">全天</span>`}
                       <span style="color:${cat.color};font-weight:500;">· ${esc(cat.name)}</span>
@@ -3397,7 +3596,7 @@
               </div>
 
               <button id="todayAddTaskBtn" class="kb-add-dashed-btn" type="button" data-action="open-add-task" data-date="${esc(ymd)}">
-                + 添加任务（完整表单 / 周期设置）
+                + 添加任务（完整表单 / 备注 / 周期设置）
               </button>
 
               <div class="kb-legend" aria-label="分类图例">
@@ -3414,6 +3613,8 @@
         const isDone = t.status === 'done';
         const isDoing = t.status === 'doing';
         const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && !isDone);
+        const rule = getRuleForTask(t);
+        const hasNote = Boolean(String(t.note || (rule && rule.note) || '').trim());
         const shortTitle = getShortCardTitle(t.title, cat.name);
         const checkStyle = isDone
           ? `background:${cat.color};border-color:${cat.color};`
@@ -3446,6 +3647,7 @@
               <span class="kb-board-time" style="color:${cat.color};">${t.time ? esc(t.time) : '全天'}</span>
               <span class="kb-board-indicators">
                 ${isDoing ? `<span class="kb-doing-dot" title="进行中"></span>` : ''}
+                ${hasNote ? `<span class="kb-note-mini" title="含备注详情">${iconNote(11)}</span>` : ''}
                 ${t.ruleId ? `<span class="kb-repeat-mini" title="周期打卡任务">🔁</span>` : ''}
                 ${t.pinned ? `<span class="kb-star-mini" title="当日重点任务（置顶）">★</span>` : ''}
               </span>
@@ -3620,15 +3822,18 @@
           ? backlogTasks.map(t => {
               const cat = getCategory(t.categoryId);
               const stageObj = STAGES.find(s => s.key === (t.stage || 'idea')) || STAGES[0];
+              const hasNote = Boolean(String(t.note || '').trim());
               return `
                 <div
                   class="kb-backlog-item"
                   style="border-left-color:${cat.color};"
                   draggable="true"
                   data-drag-task-id="${esc(t.id)}"
+                  data-hover-task-id="${esc(t.id)}"
                 >
                   <span class="kb-drag-grip" aria-hidden="true">⋮⋮</span>
-                  <span class="kb-backlog-title" data-action="edit-task" data-id="${esc(t.id)}" title="${esc(t.title)}（拖拽到左侧日期列或点击「排期」）">${esc(t.title)}</span>
+                  <span class="kb-backlog-title" data-action="edit-task" data-id="${esc(t.id)}">${esc(t.title)}</span>
+                  ${hasNote ? `<span class="kb-note-mini" title="含备注详情">${iconNote(11)}</span>` : ''}
                   <div class="kb-backlog-controls">
                     <button class="kb-schedule-btn" type="button" data-action="open-schedule" data-id="${esc(t.id)}" title="快速排期到本周某天">排期</button>
                     <button class="kb-stage-badge ${stageObj.cls}" type="button" data-action="cycle-stage" data-id="${esc(t.id)}" title="点击推进阶段">${stageObj.label}</button>
@@ -3963,12 +4168,23 @@
 
       function syncTaskModalUI() {
         const isEdit = Boolean(document.getElementById('taskIdInput').value);
-        const dateVal = document.getElementById('taskDateInput').value.trim();
+        const dateInput = document.getElementById('taskDateInput');
+        const timeInput = document.getElementById('taskTimeInput');
+        const endDateInput = document.getElementById('taskEndDateInput');
+        const dateVal = dateInput.value.trim();
+        const dateBad = hasPartialBadInput(dateInput);
         const isBacklog = !dateVal;
-        const timeVal = document.getElementById('taskTimeInput').value.trim();
+
+        timeInput.disabled = isBacklog;
+        const timeVal = timeInput.value.trim();
+        const timeBad = !isBacklog && hasPartialBadInput(timeInput);
+
         const recSel = document.getElementById('taskRecurrenceSelect');
         const freq = isBacklog ? 'none' : recSel.value;
         const isRecurring = !isBacklog && freq !== 'none';
+
+        endDateInput.disabled = !isRecurring;
+        document.getElementById('taskRecurringEndField').hidden = !isRecurring;
 
         if (!isEdit) {
           document.getElementById('taskModalTitle').textContent = isBacklog
@@ -3987,16 +4203,23 @@
           : '排期日期（留空 = 放入灵感池）';
 
         const toggleBtn = document.getElementById('taskBacklogToggleBtn');
-        toggleBtn.textContent = isBacklog ? '设为今天排期' : '放入灵感池';
-        toggleBtn.classList.toggle('active', isBacklog);
+        if (dateBad) {
+          toggleBtn.textContent = '清空残留日期';
+          toggleBtn.classList.remove('active');
+          toggleBtn.title = '清除未填完整的残留日期分段，放入灵感池';
+        } else {
+          toggleBtn.textContent = isBacklog ? '设为今天排期' : '放入灵感池';
+          toggleBtn.classList.toggle('active', isBacklog);
+          toggleBtn.title = '';
+        }
 
         document.getElementById('taskStatusLabel').textContent = isRecurring
           ? (isEdit ? '当日状态' : '首日状态')
           : '当前状态';
 
         const allDayBtn = document.getElementById('taskAllDayBtn');
-        if (timeVal) {
-          allDayBtn.textContent = '清空为全天';
+        if (timeVal || timeBad) {
+          allDayBtn.textContent = timeBad ? '清空残留时间' : '清空为全天';
           allDayBtn.classList.remove('active');
           allDayBtn.title = '清空具体时间，设为全天任务';
         } else {
@@ -4054,6 +4277,41 @@
           return;
         }
 
+        const effectiveStart = (isEdit && modalEditingRuleStartDate && dateVal === modalEditingOriginalDate && modalEditingRuleStartDate < dateVal)
+          ? modalEditingRuleStartDate
+          : dateVal;
+        endDateInput.min = effectiveStart || '';
+        const endDateVal = endDateInput.value.trim();
+        const endDateBad = hasPartialBadInput(endDateInput);
+        const endClearBtn = document.getElementById('taskEndDateClearBtn');
+        if (endDateVal || endDateBad) {
+          endClearBtn.textContent = endDateBad ? '清空残留日期' : '清空（改为长期）';
+          endClearBtn.classList.remove('active');
+        } else {
+          endClearBtn.textContent = '长期有效 ✓';
+          endClearBtn.classList.add('active');
+        }
+
+        const presetBase = dateVal || DEFAULT_TODAY;
+        const endPresets = [];
+        const seenEndDates = new Set();
+        const pushEndPreset = (label, d) => {
+          if (d < effectiveStart || seenEndDates.has(d)) return;
+          seenEndDates.add(d);
+          endPresets.push({ label, date: d });
+        };
+        const refWeekSun = getWeekDates(getISOWeekInfo(presetBase).weekId)[6];
+        const plus7 = addDaysYMD(presetBase, 6);
+        const monthEnd = getMonthEndYMD(presetBase);
+        const plus30 = addDaysYMD(presetBase, 29);
+        pushEndPreset(`本周末 (${formatMonthDayDot(refWeekSun)})`, refWeekSun);
+        pushEndPreset(`7天 (${formatMonthDayDot(plus7)})`, plus7);
+        pushEndPreset(`本月底 (${formatMonthDayDot(monthEnd)})`, monthEnd);
+        pushEndPreset(`30天 (${formatMonthDayDot(plus30)})`, plus30);
+        document.getElementById('taskRecurringEndQuickBtns').innerHTML = endPresets.map(p =>
+          `<button class="kb-chip-btn ${p.date === endDateVal ? 'active' : ''}" type="button" data-quick-end-date="${esc(p.date)}">${esc(p.label)}</button>`
+        ).join('');
+
         const customDays = getCheckedCustomWeekdays();
         const weekdays = getRuleWeekdays(freq, customDays);
         if (!weekdays.length) {
@@ -4064,29 +4322,53 @@
           return;
         }
 
-        const firstMatch = findFirstMatchingDate(dateVal, freq, customDays);
+        if (endDateVal && endDateVal < effectiveStart) {
+          summaryEl.hidden = false;
+          summaryEl.classList.remove('is-warning');
+          summaryEl.classList.add('is-error');
+          summaryEl.innerHTML = `<div class="kb-summary-warn">⚠️ 截止日期 (${esc(endDateVal.replace(/-/g, '/'))}) 不能早于开始生效日期 (${esc(effectiveStart.replace(/-/g, '/'))})。</div>`;
+          return;
+        }
+
+        const ruleFirstMatch = findFirstMatchingDate(effectiveStart, freq, customDays, endDateVal);
+        if (endDateVal && !ruleFirstMatch) {
+          summaryEl.hidden = false;
+          summaryEl.classList.remove('is-warning');
+          summaryEl.classList.add('is-error');
+          summaryEl.innerHTML = `<div class="kb-summary-warn">⚠️ 在 ${esc(effectiveStart.replace(/-/g, '/'))} 至 ${esc(endDateVal.replace(/-/g, '/'))} 范围内没有匹配的重复星期，请延后截止日期或调整星期。</div>`;
+          return;
+        }
+
+        const nextMatch = findFirstMatchingDate(dateVal, freq, customDays, endDateVal);
+        const firstMatch = nextMatch || ruleFirstMatch;
         const startInfo = formatDayHeaderZH(dateVal);
         const firstInfo = formatDayHeaderZH(firstMatch);
         const startWeekday = getISOWeekInfo(dateVal).weekday;
         const timeText = timeVal || '全天';
         const freqText = formatWeekdaysSummaryZH(weekdays);
-        const effectiveStart = (isEdit && modalEditingRuleStartDate && dateVal === modalEditingOriginalDate && modalEditingRuleStartDate < dateVal)
-          ? modalEditingRuleStartDate
-          : dateVal;
         const effectiveStartInfo = formatDayHeaderZH(effectiveStart);
+        const endSummaryHtml = endDateVal
+          ? ` 至 <strong>${esc(endDateVal.replace(/-/g, '/'))} (${esc(formatDayHeaderZH(endDateVal).weekdayZh)}) 止</strong>`
+          : ' · 长期有效';
         const weekDates = getWeekDates(getISOWeekInfo(dateVal).weekId);
-        const weekMatches = weekDates.filter(d => d >= effectiveStart && weekdays.includes(getISOWeekInfo(d).weekday));
+        const weekMatches = weekDates.filter(d =>
+          d >= effectiveStart &&
+          (!endDateVal || d <= endDateVal) &&
+          weekdays.includes(getISOWeekInfo(d).weekday)
+        );
         const weekMatchesText = weekMatches.length
           ? weekMatches.map(d => `${WEEKDAYS_MON_FIRST[getISOWeekInfo(d).weekday - 1].zh} ${parseYMD(d).d}`).join('、')
-          : `无（首次将在 ${formatMonthDayDot(firstMatch)} ${firstInfo.weekdayZh} 生成）`;
-        const isMismatch = firstMatch !== dateVal;
+          : (nextMatch
+              ? `无（将在 ${formatMonthDayDot(nextMatch)} ${formatDayHeaderZH(nextMatch).weekdayZh} 生成）`
+              : '该周无匹配重复日（已超出截止日期）');
+        const isMismatch = Boolean(nextMatch && nextMatch !== dateVal);
 
         summaryEl.hidden = false;
         summaryEl.classList.remove('is-error');
         summaryEl.classList.toggle('is-warning', isMismatch);
 
         summaryEl.innerHTML = `
-          <div>📅 <strong>${esc(effectiveStart.replace(/-/g, '/'))} (${esc(effectiveStartInfo.weekdayZh)}) 起</strong> · ${esc(freqText)} · ${esc(timeText)}</div>
+          <div>📅 <strong>${esc(effectiveStart.replace(/-/g, '/'))} (${esc(effectiveStartInfo.weekdayZh)}) 起</strong>${endSummaryHtml} · ${esc(freqText)} · ${esc(timeText)}</div>
           <div class="kb-summary-meta">该周生效${weekMatches.length ? `（${weekMatches.length}天）` : ''}：${esc(weekMatchesText)}</div>
           ${isMismatch ? `
             <div class="kb-summary-warn">⚠️ 所选开始日 ${esc(formatMonthDayDot(dateVal))} (${esc(startInfo.weekdayZh)}) 不在重复规则内，首次将于 <strong>${esc(firstMatch.replace(/-/g, '/'))} (${esc(firstInfo.weekdayZh)})</strong> 生成。</div>
@@ -4115,6 +4397,7 @@
         document.getElementById('taskModalTitle').textContent = isEdit ? '编辑任务' : (defaultDate ? '添加排期任务' : '添加到灵感池');
         document.getElementById('taskIdInput').value = task ? task.id : '';
         document.getElementById('taskTitleInput').value = task ? task.title : '';
+        document.getElementById('taskNoteInput').value = task ? (task.note || (rule && rule.note) || '') : '';
         document.getElementById('taskModalParseHint').hidden = true;
 
         const defaultCat = task
@@ -4125,10 +4408,19 @@
         const initDate = task ? (task.date || '') : defaultDate;
         const initTime = task ? (task.time || '') : (defaultDate ? '10:00' : '');
         const initFreq = rule ? rule.frequency : 'none';
+        const initEndDate = rule && rule.endDate ? rule.endDate : '';
         const initPinned = task ? Boolean(task.pinned) : false;
 
-        document.getElementById('taskDateInput').value = initDate;
-        document.getElementById('taskTimeInput').value = initTime;
+        const dateInputEl = document.getElementById('taskDateInput');
+        const timeInputEl = document.getElementById('taskTimeInput');
+        const endDateInputEl = document.getElementById('taskEndDateInput');
+        forceClearTemporalInput(dateInputEl, '2000-01-01');
+        forceClearTemporalInput(timeInputEl, '00:00');
+        forceClearTemporalInput(endDateInputEl, '2000-01-01');
+
+        dateInputEl.value = initDate;
+        timeInputEl.value = initTime;
+        endDateInputEl.value = initEndDate;
         document.getElementById('taskStatusSelect').value = task ? task.status : 'todo';
         document.getElementById('taskStageSelect').value = task && task.stage ? task.stage : 'idea';
         document.getElementById('taskPinnedInput').checked = initPinned;
@@ -4177,16 +4469,24 @@
             const freqText = rule.frequency === 'custom'
               ? formatWeekdaysSummaryZH(getRuleWeekdays('custom', rule.weekdays))
               : (FREQ_LABELS[rule.frequency] || '周期');
+            const isExpired = Boolean(rule.endDate && rule.endDate < DEFAULT_TODAY);
+            const endMeta = rule.endDate
+              ? (isExpired ? `<span style="color:var(--kb-red);font-weight:600;">已于 ${esc(rule.endDate.replace(/-/g, '/'))} 截止</span>` : `至 ${esc(rule.endDate.replace(/-/g, '/'))} 止`)
+              : '长期有效';
+            const noteText = String(rule.note || '').trim();
             return `
-              <div class="kb-cat-row">
-                <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+              <div class="kb-cat-row" style="flex-wrap:wrap;gap:8px;">
+                <div style="display:flex;align-items:center;gap:8px;min-width:180px;flex:1;">
                   <span class="kb-legend-swatch" style="background:${cat.color};"></span>
-                  <div style="min-width:0;display:flex;flex-direction:column;">
+                  <div style="min-width:0;display:flex;flex-direction:column;gap:1px;">
                     <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(rule.title)}</span>
-                    <span style="font-size:11px;color:var(--kb-muted);">${esc(freqText)} · ${esc(rule.time || '全天')} · 当周打卡 ${weekDone}/${weekInstances.length}</span>
+                    <span style="font-size:11px;color:var(--kb-muted);">${esc(freqText)} · ${esc(rule.time || '全天')} · ${endMeta} · 当周 ${weekDone}/${weekInstances.length}</span>
+                    ${noteText ? `<span style="font-size:11px;color:var(--kb-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(noteText)}">备注：${esc(noteText)}</span>` : ''}
                   </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+                  <input class="kb-rule-end-input" type="date" value="${esc(rule.endDate || '')}" min="${esc(rule.startDate || '')}" data-rule-end-id="${esc(rule.id)}" title="设置或调整截止日期（留空为长期有效）" aria-label="截止日期" />
+                  ${rule.endDate ? `<button class="kb-btn kb-btn-sm" type="button" data-clear-rule-end-id="${esc(rule.id)}" title="清除截止日期，恢复长期有效">长期</button>` : ''}
                   <button class="kb-btn kb-btn-sm" type="button" data-toggle-rule-id="${esc(rule.id)}">${rule.active ? '暂停' : '启用'}</button>
                   <button class="kb-btn kb-btn-sm kb-btn-danger" type="button" data-delete-rule-id="${esc(rule.id)}">删除</button>
                 </div>
@@ -4197,10 +4497,13 @@
 
         const catSel = document.getElementById('newRuleCategorySelect');
         catSel.innerHTML = state.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+        const newEndEl = document.getElementById('newRuleEndDateInput');
+        if (newEndEl) newEndEl.min = DEFAULT_TODAY;
       }
 
       function openRecurringModal() {
         hideHoverPopover();
+        forceClearTemporalInput(document.getElementById('newRuleEndDateInput'), '2000-01-01');
         renderRecurringModal();
         document.getElementById('recurringModalBackdrop').hidden = false;
       }
@@ -4437,6 +4740,7 @@
               recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
               weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {}
             };
+            dedupeRecurringTasksInState(state);
             persistState();
             render();
             showToast('数据导入成功');
@@ -4863,16 +5167,62 @@
         modalSyncSnapshot.date = document.getElementById('taskDateInput').value.trim();
         syncTaskModalUI();
       };
-      document.getElementById('taskDateInput').addEventListener('input', onTaskDateChanged);
-      document.getElementById('taskDateInput').addEventListener('change', onTaskDateChanged);
+      const taskDateInputEl = document.getElementById('taskDateInput');
+      taskDateInputEl.addEventListener('input', onTaskDateChanged);
+      taskDateInputEl.addEventListener('change', onTaskDateChanged);
+      taskDateInputEl.addEventListener('blur', () => {
+        if (hasPartialBadInput(taskDateInputEl)) {
+          forceClearTemporalInput(taskDateInputEl, '2000-01-01');
+          modalManualOverrides.date = true;
+          modalSyncSnapshot.date = '';
+          syncTaskModalUI();
+        }
+      });
 
       const onTaskTimeChanged = () => {
         modalManualOverrides.time = true;
         modalSyncSnapshot.time = document.getElementById('taskTimeInput').value.trim();
         syncTaskModalUI();
       };
-      document.getElementById('taskTimeInput').addEventListener('input', onTaskTimeChanged);
-      document.getElementById('taskTimeInput').addEventListener('change', onTaskTimeChanged);
+      const taskTimeInputEl = document.getElementById('taskTimeInput');
+      taskTimeInputEl.addEventListener('input', onTaskTimeChanged);
+      taskTimeInputEl.addEventListener('change', onTaskTimeChanged);
+      taskTimeInputEl.addEventListener('blur', () => {
+        if (hasPartialBadInput(taskTimeInputEl)) {
+          forceClearTemporalInput(taskTimeInputEl, '00:00');
+          modalManualOverrides.time = true;
+          modalSyncSnapshot.time = '';
+          syncTaskModalUI();
+        }
+      });
+
+      const taskEndDateInputEl = document.getElementById('taskEndDateInput');
+      taskEndDateInputEl.addEventListener('input', syncTaskModalUI);
+      taskEndDateInputEl.addEventListener('change', syncTaskModalUI);
+      taskEndDateInputEl.addEventListener('blur', () => {
+        if (hasPartialBadInput(taskEndDateInputEl)) {
+          forceClearTemporalInput(taskEndDateInputEl, '2000-01-01');
+          syncTaskModalUI();
+        }
+      });
+
+      document.getElementById('taskEndDateClearBtn').addEventListener('click', () => {
+        if (taskEndDateInputEl.value.trim() || hasPartialBadInput(taskEndDateInputEl)) {
+          forceClearTemporalInput(taskEndDateInputEl, '2000-01-01');
+        } else {
+          const base = taskDateInputEl.value.trim() || DEFAULT_TODAY;
+          taskEndDateInputEl.value = getMonthEndYMD(base);
+        }
+        syncTaskModalUI();
+      });
+
+      document.getElementById('taskRecurringEndQuickBtns').addEventListener('click', e => {
+        const btn = e.target.closest('[data-quick-end-date]');
+        if (!btn) return;
+        const picked = btn.dataset.quickEndDate;
+        taskEndDateInputEl.value = taskEndDateInputEl.value.trim() === picked ? '' : picked;
+        syncTaskModalUI();
+      });
 
       document.getElementById('taskCategorySelect').addEventListener('change', () => {
         modalManualOverrides.categoryId = true;
@@ -4914,7 +5264,11 @@
       document.getElementById('taskAllDayBtn').addEventListener('click', () => {
         const timeInput = document.getElementById('taskTimeInput');
         modalManualOverrides.time = true;
-        timeInput.value = timeInput.value.trim() ? '' : '10:00';
+        if (timeInput.value.trim() || hasPartialBadInput(timeInput)) {
+          forceClearTemporalInput(timeInput, '00:00');
+        } else {
+          timeInput.value = '10:00';
+        }
         modalSyncSnapshot.time = timeInput.value;
         syncTaskModalUI();
       });
@@ -4927,11 +5281,16 @@
       document.getElementById('taskBacklogToggleBtn').addEventListener('click', () => {
         const input = document.getElementById('taskDateInput');
         const timeInput = document.getElementById('taskTimeInput');
-        const wasBacklog = !input.value.trim();
-        input.value = wasBacklog ? (ui.selectedDate || DEFAULT_TODAY) : '';
-        if (wasBacklog && !timeInput.value.trim() && !modalManualOverrides.time) {
-          timeInput.value = '10:00';
-          modalSyncSnapshot.time = '10:00';
+        const hasBad = hasPartialBadInput(input);
+        const wasBacklog = !input.value.trim() && !hasBad;
+        if (wasBacklog) {
+          input.value = ui.selectedDate || DEFAULT_TODAY;
+          if (!timeInput.value.trim() && !modalManualOverrides.time) {
+            timeInput.value = '10:00';
+            modalSyncSnapshot.time = '10:00';
+          }
+        } else {
+          forceClearTemporalInput(input, '2000-01-01');
         }
         modalManualOverrides.date = true;
         modalSyncSnapshot.date = input.value;
@@ -4944,6 +5303,7 @@
         const dateInput = document.getElementById('taskDateInput');
         const timeInput = document.getElementById('taskTimeInput');
         const wasBacklog = !dateInput.value.trim();
+        forceClearTemporalInput(dateInput, '2000-01-01');
         dateInput.value = btn.dataset.quickDate;
         if (wasBacklog && !timeInput.value.trim() && !modalManualOverrides.time) {
           timeInput.value = '10:00';
@@ -4958,6 +5318,7 @@
         const btn = e.target.closest('[data-quick-date]');
         if (!btn) return;
         const dateInput = document.getElementById('taskDateInput');
+        forceClearTemporalInput(dateInput, '2000-01-01');
         dateInput.value = btn.dataset.quickDate;
         modalManualOverrides.date = true;
         modalSyncSnapshot.date = dateInput.value;
@@ -4968,6 +5329,7 @@
         const alignBtn = e.target.closest('[data-align-start]');
         if (alignBtn) {
           const dateInput = document.getElementById('taskDateInput');
+          forceClearTemporalInput(dateInput, '2000-01-01');
           dateInput.value = alignBtn.dataset.alignStart;
           modalManualOverrides.date = true;
           modalSyncSnapshot.date = dateInput.value;
@@ -4990,7 +5352,11 @@
         e.preventDefault();
         const id = document.getElementById('taskIdInput').value;
         let rawTitle = document.getElementById('taskTitleInput').value.trim();
-        if (!rawTitle) return;
+        if (!rawTitle) {
+          showToast('请输入任务名称');
+          document.getElementById('taskTitleInput').focus();
+          return;
+        }
 
         if (!id) {
           const smart = syncSmartTitleToForm(rawTitle);
@@ -4999,20 +5365,52 @@
           }
         }
 
+        if (hasPartialBadInput(taskDateInputEl)) {
+          forceClearTemporalInput(taskDateInputEl, '2000-01-01');
+        }
+        if (hasPartialBadInput(taskTimeInputEl)) {
+          forceClearTemporalInput(taskTimeInputEl, '00:00');
+        }
+        if (hasPartialBadInput(taskEndDateInputEl)) {
+          forceClearTemporalInput(taskEndDateInputEl, '2000-01-01');
+        }
+
+        const note = document.getElementById('taskNoteInput').value.trim();
         const categoryId = document.getElementById('taskCategorySelect').value;
         const goalId = document.getElementById('taskGoalSelect').value;
-        const date = document.getElementById('taskDateInput').value.trim();
-        const time = date ? document.getElementById('taskTimeInput').value.trim() : '';
+        const date = taskDateInputEl.value.trim();
+        const time = date ? taskTimeInputEl.value.trim() : '';
         const status = date ? document.getElementById('taskStatusSelect').value : 'todo';
         const stage = !date ? document.getElementById('taskStageSelect').value : undefined;
         const pinned = document.getElementById('taskPinnedInput').checked;
         const frequency = date ? document.getElementById('taskRecurrenceSelect').value : 'none';
+        const endDate = (date && frequency !== 'none') ? taskEndDateInputEl.value.trim() : '';
         const customWeekdays = getCheckedCustomWeekdays();
 
-        if (date && frequency === 'custom' && customWeekdays.length === 0) {
-          syncTaskModalUI();
-          showToast('请至少勾选 1 个重复星期');
-          return;
+        if (date && frequency !== 'none') {
+          if (frequency === 'custom' && customWeekdays.length === 0) {
+            syncTaskModalUI();
+            showToast('请至少勾选 1 个重复星期');
+            return;
+          }
+          const existingTask = id ? state.tasks.find(t => t.id === id) : null;
+          const existingRule = existingTask ? getRuleForTask(existingTask) : null;
+          const effStart = (existingTask && existingRule && date === (existingTask.date || '') && existingRule.startDate && existingRule.startDate < date)
+            ? existingRule.startDate
+            : date;
+          if (endDate && endDate < effStart) {
+            syncTaskModalUI();
+            showToast('截止日期不能早于开始生效日期');
+            taskEndDateInputEl.focus();
+            return;
+          }
+          const checkFirst = findFirstMatchingDate(effStart, frequency, customWeekdays, endDate);
+          if (endDate && !checkFirst) {
+            syncTaskModalUI();
+            showToast('起止日期范围内没有匹配的重复星期');
+            taskEndDateInputEl.focus();
+            return;
+          }
         }
 
         let navDate = date;
@@ -5024,6 +5422,8 @@
             const oldRule = getRuleForTask(task);
 
             task.title = rawTitle;
+            if (note) task.note = note;
+            else delete task.note;
             task.categoryId = categoryId;
             task.goalId = goalId;
             task.date = date;
@@ -5040,6 +5440,7 @@
               const normalizedWeekdays = getRuleWeekdays(frequency, customWeekdays);
               if (oldRule) {
                 oldRule.title = rawTitle;
+                oldRule.note = note;
                 oldRule.categoryId = categoryId;
                 oldRule.goalId = goalId;
                 oldRule.time = time;
@@ -5048,14 +5449,20 @@
                 oldRule.startDate = (date === originalDate && oldRule.startDate && oldRule.startDate < date)
                   ? oldRule.startDate
                   : date;
+                oldRule.endDate = endDate;
                 oldRule.skipDates = Array.isArray(oldRule.skipDates) ? oldRule.skipDates : [];
-                if ((!oldRule.startDate || date >= oldRule.startDate) && normalizedWeekdays.includes(getISOWeekInfo(date).weekday)) {
+                if (
+                  (!oldRule.startDate || date >= oldRule.startDate) &&
+                  (!oldRule.endDate || date <= oldRule.endDate) &&
+                  normalizedWeekdays.includes(getISOWeekInfo(date).weekday)
+                ) {
                   oldRule.skipDates = oldRule.skipDates.filter(d => d !== date);
                 }
 
                 let keepId = task.id;
-                if (task.status === 'todo' && !ruleMatchesDate(oldRule, task.date)) {
-                  const firstMatch = findFirstMatchingDate(date, frequency, normalizedWeekdays);
+                const preserveMovedDate = date === originalDate && Boolean(task.rolledFrom || task.rescheduledFrom);
+                if (!preserveMovedDate && task.status === 'todo' && !ruleMatchesDate(oldRule, task.date)) {
+                  const firstMatch = findFirstMatchingDate(date, frequency, normalizedWeekdays, endDate);
                   if (firstMatch) {
                     const existingTarget = state.tasks.find(t => t.id !== task.id && t.ruleId === oldRule.id && t.date === firstMatch);
                     if (existingTarget) {
@@ -5065,6 +5472,8 @@
                         keepId = task.id;
                       } else {
                         existingTarget.title = rawTitle;
+                        if (note) existingTarget.note = note;
+                        else delete existingTarget.note;
                         existingTarget.categoryId = categoryId;
                         existingTarget.goalId = goalId;
                         existingTarget.time = time;
@@ -5085,6 +5494,8 @@
                       keepId = task.id;
                     } else {
                       dupOnSameDate.title = rawTitle;
+                      if (note) dupOnSameDate.note = note;
+                      else delete dupOnSameDate.note;
                       dupOnSameDate.categoryId = categoryId;
                       dupOnSameDate.goalId = goalId;
                       dupOnSameDate.time = time;
@@ -5103,19 +5514,21 @@
                 const newRule = {
                   id: generateId('rule'),
                   title: rawTitle,
+                  note,
                   categoryId,
                   goalId,
                   time,
                   frequency,
                   weekdays: normalizedWeekdays,
                   startDate: date,
+                  endDate,
                   active: true,
                   skipDates: []
                 };
                 state.recurringRules.push(newRule);
                 task.ruleId = newRule.id;
                 if (task.status === 'todo' && !ruleMatchesDate(newRule, task.date)) {
-                  const firstMatch = findFirstMatchingDate(date, frequency, normalizedWeekdays);
+                  const firstMatch = findFirstMatchingDate(date, frequency, normalizedWeekdays, endDate);
                   if (firstMatch) {
                     task.date = firstMatch;
                     navDate = firstMatch;
@@ -5125,16 +5538,15 @@
               }
             } else {
               if (oldRule) {
-                oldRule.skipDates = Array.isArray(oldRule.skipDates) ? oldRule.skipDates : [];
-                if (originalDate && !oldRule.skipDates.includes(originalDate)) {
-                  oldRule.skipDates.push(originalDate);
-                }
+                markRuleSkipDate(oldRule, originalDate);
                 delete task.ruleId;
               }
               if (!date) {
                 task.time = '';
                 task.status = 'todo';
                 delete task.doneAt;
+                delete task.rolledFrom;
+                delete task.rescheduledFrom;
               }
             }
           }
@@ -5142,16 +5554,18 @@
         } else {
           if (date && frequency !== 'none') {
             const normalizedWeekdays = getRuleWeekdays(frequency, customWeekdays);
-            const firstMatchDate = findFirstMatchingDate(date, frequency, normalizedWeekdays);
+            const firstMatchDate = findFirstMatchingDate(date, frequency, normalizedWeekdays, endDate);
             const newRule = {
               id: generateId('rule'),
               title: rawTitle,
+              note,
               categoryId,
               goalId,
               time,
               frequency,
               weekdays: normalizedWeekdays,
               startDate: date,
+              endDate,
               active: true,
               skipDates: []
             };
@@ -5183,6 +5597,7 @@
             state.tasks.push({
               id: generateId('t'),
               title: rawTitle,
+              ...(note ? { note } : {}),
               categoryId,
               goalId,
               date,
@@ -5212,10 +5627,7 @@
         const task = state.tasks.find(t => t.id === id);
         if (task && task.ruleId && task.date) {
           const rule = getRuleForTask(task);
-          if (rule) {
-            rule.skipDates = Array.isArray(rule.skipDates) ? rule.skipDates : [];
-            if (!rule.skipDates.includes(task.date)) rule.skipDates.push(task.date);
-          }
+          markRuleSkipDate(rule, task.date);
         }
         state.tasks = state.tasks.filter(t => t.id !== id);
         persistState();
@@ -5229,6 +5641,19 @@
       document.getElementById('recurringDoneBtn').addEventListener('click', closeAllModals);
 
       document.getElementById('recurringListContainer').addEventListener('click', e => {
+        const clearEndBtn = e.target.closest('[data-clear-rule-end-id]');
+        if (clearEndBtn) {
+          const r = state.recurringRules.find(item => item.id === clearEndBtn.dataset.clearRuleEndId);
+          if (r) {
+            r.endDate = '';
+            reconcileRecurringRuleInstances(r, DEFAULT_TODAY);
+            persistState();
+            renderRecurringModal();
+            render();
+            showToast('已恢复为长期有效');
+          }
+          return;
+        }
         const toggleBtn = e.target.closest('[data-toggle-rule-id]');
         if (toggleBtn) {
           const r = state.recurringRules.find(item => item.id === toggleBtn.dataset.toggleRuleId);
@@ -5253,26 +5678,67 @@
         }
       });
 
+      document.getElementById('recurringListContainer').addEventListener('change', e => {
+        const endInput = e.target.closest('[data-rule-end-id]');
+        if (!endInput) return;
+        const r = state.recurringRules.find(item => item.id === endInput.dataset.ruleEndId);
+        if (!r) return;
+        if (hasPartialBadInput(endInput)) return;
+        const newEnd = endInput.value.trim();
+        if (newEnd && r.startDate && newEnd < r.startDate) {
+          showToast(`截止日期不能早于开始日期 (${formatMonthDayDot(r.startDate)})`);
+          endInput.value = r.endDate || '';
+          return;
+        }
+        r.endDate = newEnd;
+        reconcileRecurringRuleInstances(r, DEFAULT_TODAY);
+        persistState();
+        renderRecurringModal();
+        render();
+        showToast(newEnd ? `已设置截止日期：${newEnd.replace(/-/g, '/')}` : '已恢复为长期有效');
+      });
+
       document.getElementById('recurringAddForm').addEventListener('submit', e => {
         e.preventDefault();
-        const title = document.getElementById('newRuleTitleInput').value.trim();
-        if (!title) return;
+        const titleEl = document.getElementById('newRuleTitleInput');
+        const title = titleEl.value.trim();
+        if (!title) {
+          showToast('请输入周期任务名称');
+          titleEl.focus();
+          return;
+        }
+        const endInput = document.getElementById('newRuleEndDateInput');
+        const timeInput = document.getElementById('newRuleTimeInput');
+        if (hasPartialBadInput(endInput)) forceClearTemporalInput(endInput, '2000-01-01');
+        if (hasPartialBadInput(timeInput)) forceClearTemporalInput(timeInput, '00:00');
+        const endDate = endInput.value.trim();
+        if (endDate && endDate < DEFAULT_TODAY) {
+          showToast('截止日期不能早于今天');
+          endInput.focus();
+          return;
+        }
+        const noteEl = document.getElementById('newRuleNoteInput');
+        const note = noteEl ? noteEl.value.trim() : '';
         const categoryId = document.getElementById('newRuleCategorySelect').value;
         const frequency = document.getElementById('newRuleFreqSelect').value;
-        const time = document.getElementById('newRuleTimeInput').value.trim();
+        const time = timeInput.value.trim();
         state.recurringRules.push({
           id: generateId('rule'),
           title,
+          note,
           categoryId,
           goalId: '',
           time,
           frequency,
           weekdays: getRuleWeekdays(frequency, []),
           startDate: DEFAULT_TODAY,
+          endDate,
           active: true,
           skipDates: []
         });
-        document.getElementById('newRuleTitleInput').value = '';
+        titleEl.value = '';
+        endInput.value = '';
+        if (noteEl) noteEl.value = '';
         ensureRecurringTasksForDates(getWeekDates(ui.activeWeekId));
         persistState();
         renderRecurringModal();
