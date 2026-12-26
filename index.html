@@ -459,6 +459,39 @@
       color: var(--kb-text-secondary);
       font-weight: 600;
     }
+    .kb-parse-tag.is-clickable {
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .kb-parse-tag.is-clickable:hover {
+      border-color: var(--kb-blue);
+      color: var(--kb-blue);
+    }
+    .kb-parse-tag.is-warn {
+      background: var(--kb-amber-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #B45309;
+    }
+    body.dark-mode .kb-parse-tag.is-warn { color: #FBBF24; }
+    .kb-parse-sub {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--kb-muted);
+    }
+    .kb-parse-x {
+      border: none;
+      background: transparent;
+      color: var(--kb-muted);
+      font-size: 13px;
+      line-height: 1;
+      padding: 0 1px 0 2px;
+      cursor: pointer;
+      border-radius: 50%;
+    }
+    .kb-parse-x:hover {
+      color: var(--kb-red);
+      background: var(--kb-red-soft);
+    }
 
     /* ================= TAB 1: 今日打卡 ================= */
     .kb-today-wrap {
@@ -1966,10 +1999,11 @@
         </div>
         <div class="kb-review-snapshot">
           <div style="font-weight:700;">⚡ 智能快速输入语法示例：</div>
-          <div><code>#AI 14:00 模型测试</code> → 分类：AI项目，时间：14:00，标题：模型测试</div>
-          <div><code>#电商 周三 09:30 上新 !重点</code> → 周三 09:30 + 设为当日重点</div>
-          <div><code>#个人 每天 21:00 阅读30分钟</code> → 创建每日周期打卡规则</div>
-          <div><code>#灵感 研究Agent工作流</code> → 直接放入「待攻坚与灵感池」</div>
+          <div><code>明天下午3点和客户开会</code> → 明天 15:00 · 自动推断「工作」分类</div>
+          <div><code>每周一三五 晚上8点 跑步</code> → 创建每周一、三、五 20:00 周期规则</div>
+          <div><code>12月31日晚上8点半 跨年聚餐</code> → 绝对日期 + 时段修正</div>
+          <div><code>灵感：做个记账小程序</code> → 直接放入「待攻坚与灵感池」</div>
+          <div><code>#AI 14:00 模型测试</code> / <code>#电商 周三 09:30 上新 !重点</code> → 兼容显式标签语法</div>
         </div>
       </div>
       <div class="kb-modal-foot">
@@ -3022,17 +3056,245 @@
         ensureRecurringTasksForDates(Array.from(dateSet));
       }
 
-      // ---------------- Smart Quick Input Parser ----------------
-      function parseSmartTaskInput(raw, fallbackDate) {
-        let text = String(raw || '').trim();
-        let categoryId = ui.activeCategoryId !== 'all' ? ui.activeCategoryId : (state.categories[0]?.id || 'cat-ecom');
-        let matchedCatName = null;
-        let date = fallbackDate;
-        let hasDateToken = false;
-        let toBacklog = false;
-        let time = '';
-        let pinned = false;
-        let frequency = 'none';
+      // ---------------- Smart Quick Input Parser Pipeline ----------------
+      const SMART_CHINESE_NUM_MAP = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+      const SMART_WEEKDAY_MAP = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
+      const SMART_PERIOD_DEFAULTS = {
+        '早上': '09:00',
+        '早晨': '09:00',
+        '清晨': '07:00',
+        '上午': '10:00',
+        '中午': '12:00',
+        '下午': '14:00',
+        '傍晚': '18:00',
+        '晚上': '20:00',
+        '晚间': '20:00'
+      };
+      const SMART_KEYWORD_DICT = [
+        {
+          groupName: '工作',
+          keywords: ['会议', '开会', '周报', '日报', '汇报', '客户', '需求', '上线', '发布', '评审', '邮件', '方案', 'ppt', '对接', '电商', '选品', '上新', '运营', '复盘']
+        },
+        {
+          groupName: '学习',
+          keywords: ['学习', '阅读', '读书', '课程', '上课', '背单词', '练习', '刷题', '论文', '笔记', '教程', '研究', '看书']
+        },
+        {
+          groupName: '生活',
+          keywords: ['买', '超市', '健身', '跑步', '深蹲', '医院', '体检', '做饭', '打扫', '缴费', '快递', '家人', '电影', '聚餐', '理发']
+        }
+      ];
+
+      function normalizeSmartText(str) {
+        let out = '';
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          if (code >= 0xFF10 && code <= 0xFF19) out += String.fromCharCode(code - 0xFEE0); // ０-９
+          else if (str[i] === '：') out += ':';
+          else if (str[i] === '！') out += '!';
+          else if (str[i] === '，') out += ',';
+          else if (str[i] === '～') out += '~';
+          else if (str[i] === '／') out += '/';
+          else if (str[i] === '－') out += '-';
+          else if (str[i] === '．') out += '.';
+          else if (str[i] === '＠') out += '@';
+          else if (str[i] === '＃') out += '#';
+          else if (str[i] === '＊') out += '*';
+          else out += str[i];
+        }
+        return out;
+      }
+
+      function parseChineseNumber(token) {
+        const s = String(token || '').trim();
+        if (!s) return NaN;
+        if (/^\d+$/.test(s)) return Number(s);
+        if (s === '十') return 10;
+        const tenIdx = s.indexOf('十');
+        if (tenIdx !== -1) {
+          const tens = tenIdx === 0 ? 1 : SMART_CHINESE_NUM_MAP[s[tenIdx - 1]];
+          const onesPart = s.slice(tenIdx + 1);
+          const ones = onesPart ? SMART_CHINESE_NUM_MAP[onesPart] : 0;
+          if (tens === undefined || ones === undefined) return NaN;
+          return tens * 10 + ones;
+        }
+        if (s.length === 1 && SMART_CHINESE_NUM_MAP[s] !== undefined) {
+          return SMART_CHINESE_NUM_MAP[s];
+        }
+        let val = 0;
+        for (const ch of s) {
+          if (SMART_CHINESE_NUM_MAP[ch] === undefined) return NaN;
+          val = val * 10 + SMART_CHINESE_NUM_MAP[ch];
+        }
+        return val;
+      }
+
+      function daysInMonthUTC(y, m) {
+        return new Date(Date.UTC(y, m, 0)).getUTCDate();
+      }
+
+      function makeValidYMD(y, m, d) {
+        if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return '';
+        if (m < 1 || m > 12) return '';
+        const dim = daysInMonthUTC(y, m);
+        if (d < 1 || d > dim) return '';
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      function formatHHMM(h, m) {
+        if (h < 0 || h > 23 || m < 0 || m > 59) return '';
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      function applyPeriodToHour(h, period) {
+        if (!period) return h;
+        if (period === '下午' || period === '傍晚' || period === '晚上' || period === '晚间' || period === '夜里' || period === '夜间') {
+          return (h >= 1 && h <= 11) ? h + 12 : h;
+        }
+        if (period === '中午') {
+          return (h >= 1 && h <= 2) ? h + 12 : h;
+        }
+        if (period === '凌晨') {
+          return h === 12 ? 0 : h;
+        }
+        return h;
+      }
+
+      function parseMinutePart(halfOrMin) {
+        if (!halfOrMin) return 0;
+        if (halfOrMin === '半') return 30;
+        if (halfOrMin === '一刻') return 15;
+        if (halfOrMin === '三刻') return 45;
+        const cleaned = halfOrMin.replace(/分$/, '');
+        const n = parseChineseNumber(cleaned);
+        return Number.isInteger(n) && n >= 0 && n <= 59 ? n : NaN;
+      }
+
+      function buildSpanKey(type, raw) {
+        return `${type}:${raw}`;
+      }
+
+      function inferCategoryByKeywords(text, categories) {
+        const lower = String(text || '').toLowerCase();
+        if (!lower || !Array.isArray(categories) || !categories.length) return null;
+        for (const group of SMART_KEYWORD_DICT) {
+          const cat = categories.find(c => c.name === group.groupName)
+            || categories.find(c => c.name.includes(group.groupName));
+          if (!cat) continue;
+          if (group.keywords.some(kw => lower.includes(kw))) {
+            return cat;
+          }
+        }
+        return null;
+      }
+
+      // Memoized 2-char n-gram index over state.tasks titles
+      let ngramCacheKey = '';
+      let ngramIndex = new Map();
+
+      function extractBigrams(text) {
+        const cleaned = String(text || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+        const grams = new Set();
+        for (let i = 0; i < cleaned.length - 1; i++) {
+          grams.add(cleaned.slice(i, i + 2));
+        }
+        return grams;
+      }
+
+      function getCategoryNgramIndex(tasks, categories) {
+        const validIds = new Set(categories.map(c => c.id));
+        const len = tasks.length;
+        const firstId = len ? (tasks[0].id || '') : '';
+        const lastId = len ? (tasks[len - 1].id || '') : '';
+        const key = `${len}|${firstId}|${lastId}|${categories.map(c => c.id).join(',')}`;
+        if (key === ngramCacheKey) return ngramIndex;
+
+        const nextIndex = new Map();
+        for (const t of tasks) {
+          if (!t || !t.title || !validIds.has(t.categoryId)) continue;
+          const grams = extractBigrams(t.title);
+          for (const g of grams) {
+            let bucket = nextIndex.get(g);
+            if (!bucket) {
+              bucket = new Map();
+              nextIndex.set(g, bucket);
+            }
+            bucket.set(t.categoryId, (bucket.get(t.categoryId) || 0) + 1);
+          }
+        }
+        ngramCacheKey = key;
+        ngramIndex = nextIndex;
+        return ngramIndex;
+      }
+
+      function inferCategoryByHistory(title, tasks, categories) {
+        if (!title || !Array.isArray(tasks) || !tasks.length) return null;
+        const grams = extractBigrams(title);
+        if (!grams.size) return null;
+        const index = getCategoryNgramIndex(tasks, categories);
+        const scores = new Map();
+        for (const g of grams) {
+          const bucket = index.get(g);
+          if (!bucket) continue;
+          for (const [catId, cnt] of bucket.entries()) {
+            scores.set(catId, (scores.get(catId) || 0) + cnt);
+          }
+        }
+        if (!scores.size) return null;
+        const sorted = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
+        const [topId, topScore] = sorted[0];
+        const secondScore = sorted[1] ? sorted[1][1] : 0;
+        if (topScore >= 2 && topScore > secondScore) {
+          return categories.find(c => c.id === topId) || null;
+        }
+        return null;
+      }
+
+      function parseSmartTaskInput(raw, fallbackDate, options = {}) {
+        const orig = String(raw || '');
+        const norm = normalizeSmartText(orig);
+        let masked = norm;
+        const ignoredSet = options.ignoredSpans instanceof Set
+          ? options.ignoredSpans
+          : new Set(Array.isArray(options.ignoredSpans) ? options.ignoredSpans : []);
+        const overrideCategoryId = options.overrideCategoryId || '';
+        const today = DEFAULT_TODAY;
+        const todayInfo = parseYMD(today);
+        const todayWeekId = getISOWeekInfo(today).weekId;
+        const browseWeekId = (typeof ui !== 'undefined' && ui.activeWeekId) ? ui.activeWeekId : todayWeekId;
+        const categories = Array.isArray(state.categories) ? state.categories : [];
+        const spans = [];
+
+        const isIgnored = (type, tokenRaw) => ignoredSet.has(buildSpanKey(type, tokenRaw));
+
+        const consumeRange = (start, end, type, value, meta = {}) => {
+          const rawSlice = orig.slice(start, end);
+          spans.push({
+            key: buildSpanKey(type, rawSlice),
+            type,
+            raw: rawSlice,
+            start,
+            end,
+            value,
+            removable: meta.removable !== false,
+            ...meta
+          });
+          masked = masked.slice(0, start) + ' '.repeat(end - start) + masked.slice(end);
+        };
+
+        const markSpanOnly = (start, end, type, value, meta = {}) => {
+          const rawSlice = orig.slice(start, end);
+          spans.push({
+            key: buildSpanKey(type, rawSlice),
+            type,
+            raw: rawSlice,
+            start,
+            end,
+            value,
+            removable: meta.removable !== false,
+            ...meta
+          });
+        };
 
         const aliasMap = {
           'ai': 'cat-ai',
@@ -3050,99 +3312,667 @@
           '阅读': 'cat-growth'
         };
 
-        // 1. Parse #tags
-        text = text.replace(/#([^\s#]+)/g, (full, tag) => {
+        let defaultCatId = (typeof ui !== 'undefined' && ui.activeCategoryId && ui.activeCategoryId !== 'all')
+          ? ui.activeCategoryId
+          : (categories[0]?.id || 'cat-ecom');
+        let categoryId = defaultCatId;
+        let categorySource = 'default';
+        let matchedCatName = null;
+        let date = fallbackDate;
+        let hasDateToken = false;
+        let dateLabel = '';
+        let toBacklog = false;
+        let time = '';
+        let isDefaultTime = false;
+        let timeRange = null;
+        let noteAppend = '';
+        let impliedPeriod = '';
+        let impliedPeriodSource = '';
+        let pinned = false;
+        let hasPinnedToken = false;
+        let frequency = 'none';
+        let weekdays = [];
+        let endDate = '';
+
+        // Step 1: Explicit #tags and @category tags
+        const tagRe = /([#@])([^\s#@]+)/g;
+        let tm;
+        const tagMatches = [];
+        while ((tm = tagRe.exec(masked)) !== null) {
+          tagMatches.push({ index: tm.index, full: tm[0], prefix: tm[1], tag: tm[2] });
+        }
+        for (const item of tagMatches) {
+          const { index, full, prefix, tag } = item;
           const lower = tag.toLowerCase();
-          if (lower === '灵感' || lower === '灵感池' || lower === 'backlog') {
-            toBacklog = true;
-            date = '';
-            return ' ';
+          const rawSlice = orig.slice(index, index + full.length);
+          if (prefix === '#') {
+            if (lower === '灵感' || lower === '灵感池' || lower === 'backlog') {
+              if (!isIgnored('backlog', rawSlice)) {
+                toBacklog = true;
+                date = '';
+                consumeRange(index, index + full.length, 'backlog', true);
+              }
+              continue;
+            }
+            if (lower === '每日' || lower === '每天') {
+              if (!isIgnored('freq', rawSlice)) {
+                frequency = 'daily';
+                weekdays = [1, 2, 3, 4, 5, 6, 7];
+                consumeRange(index, index + full.length, 'freq', 'daily');
+              }
+              continue;
+            }
+            if (lower === '工作日') {
+              if (!isIgnored('freq', rawSlice)) {
+                frequency = 'weekdays';
+                weekdays = [1, 2, 3, 4, 5];
+                consumeRange(index, index + full.length, 'freq', 'weekdays');
+              }
+              continue;
+            }
+            if (lower === '周末' || lower === '每周末') {
+              if (!isIgnored('freq', rawSlice)) {
+                frequency = 'weekends';
+                weekdays = [6, 7];
+                consumeRange(index, index + full.length, 'freq', 'weekends');
+              }
+              continue;
+            }
           }
-          if (lower === '每日' || lower === '每天') {
-            frequency = 'daily';
-            return ' ';
+          if (aliasMap[lower] && categories.some(c => c.id === aliasMap[lower])) {
+            if (!isIgnored('category', rawSlice)) {
+              categoryId = aliasMap[lower];
+              matchedCatName = getCategory(categoryId).name;
+              categorySource = 'tag';
+              consumeRange(index, index + full.length, 'category', categoryId, { source: 'tag' });
+            }
+            continue;
           }
-          if (lower === '工作日') {
-            frequency = 'weekdays';
-            return ' ';
-          }
-          if (lower === '周末' || lower === '每周末') {
-            frequency = 'weekends';
-            return ' ';
-          }
-          if (aliasMap[lower] && state.categories.some(c => c.id === aliasMap[lower])) {
-            categoryId = aliasMap[lower];
-            matchedCatName = getCategory(categoryId).name;
-            return ' ';
-          }
-          const foundCat = state.categories.find(c => c.name.toLowerCase().includes(lower) || lower.includes(c.name.toLowerCase()));
+          const foundCat = categories.find(c => c.name.toLowerCase().includes(lower) || lower.includes(c.name.toLowerCase()));
           if (foundCat) {
-            categoryId = foundCat.id;
-            matchedCatName = foundCat.name;
-            return ' ';
+            if (!isIgnored('category', rawSlice)) {
+              categoryId = foundCat.id;
+              matchedCatName = foundCat.name;
+              categorySource = 'tag';
+              consumeRange(index, index + full.length, 'category', categoryId, { source: 'tag' });
+            }
           }
-          return full;
-        });
+        }
 
-        // 2. Parse focus markers (!重点 / *重点 / !置顶)
-        text = text.replace(/(?:^|\s)[!！*](?:重点|置顶)(?=\s|$)/g, () => {
-          pinned = true;
-          return ' ';
-        });
-
-        // 3. Parse recurrence keywords
-        text = text.replace(/(?:^|\s)(每天|每日)(?=\s|$)/g, () => {
-          frequency = 'daily';
-          return ' ';
-        });
-        text = text.replace(/(?:^|\s)(每个工作日|工作日)(?=\s|$)/g, () => {
-          frequency = 'weekdays';
-          return ' ';
-        });
-        text = text.replace(/(?:^|\s)(每周末)(?=\s|$)/g, () => {
-          frequency = 'weekends';
-          return ' ';
-        });
-
-        // 4. Parse date keywords (今天 / 明天 / 后天 / 周一..周日)
+        // Step 2: Explicit backlog prefixes without #
         if (!toBacklog) {
-          text = text.replace(/(?:^|\s)(今天|今日|明天|明日|后天|周一|周二|周三|周四|周五|周六|周日)(?=\s|$)/g, (m, token) => {
-            hasDateToken = true;
-            if (token === '今天' || token === '今日') {
-              date = DEFAULT_TODAY;
-            } else if (token === '明天' || token === '明日') {
-              date = addDaysYMD(DEFAULT_TODAY, 1);
-            } else if (token === '后天') {
-              date = addDaysYMD(DEFAULT_TODAY, 2);
-            } else {
-              const idx = WEEKDAYS_MON_FIRST.findIndex(w => w.zh === token);
-              if (idx !== -1) {
-                date = getWeekDates(ui.activeWeekId)[idx];
+          const blPrefixRe = /^\s*(灵感|想法)\s*:/;
+          const blm = blPrefixRe.exec(masked);
+          if (blm) {
+            const start = blm.index + blm[0].search(/\S/);
+            const end = blm.index + blm[0].length;
+            if (!isIgnored('backlog', orig.slice(start, end))) {
+              toBacklog = true;
+              date = '';
+              consumeRange(start, end, 'backlog', true);
+            }
+          } else {
+            const blWordRe = /(?:^|\s)(有空|以后|某天)(?=\s|:|$)/g;
+            let bm;
+            while ((bm = blWordRe.exec(masked)) !== null) {
+              const wStart = bm.index + bm[0].indexOf(bm[1]);
+              const wEnd = wStart + bm[1].length;
+              if (!isIgnored('backlog', orig.slice(wStart, wEnd))) {
+                toBacklog = true;
+                date = '';
+                consumeRange(wStart, wEnd, 'backlog', true);
+                break;
               }
             }
-            return ' ';
+          }
+        }
+
+        // Step 3: Focus / Priority markers
+        const focusExplicitRe = /[!*](?:重点|置顶)/g;
+        let fm;
+        while ((fm = focusExplicitRe.exec(masked)) !== null) {
+          const rawSlice = orig.slice(fm.index, fm.index + fm[0].length);
+          if (!isIgnored('pinned', rawSlice)) {
+            pinned = true;
+            hasPinnedToken = true;
+            consumeRange(fm.index, fm.index + fm[0].length, 'pinned', true);
+          }
+        }
+        // Trailing standalone ! or ！
+        const trailingBangRe = /(?:^|\s|[^\w!=])(!+)(?=\s*$)/;
+        const tbm = trailingBangRe.exec(masked);
+        if (tbm && tbm[1]) {
+          const bangStart = tbm.index + tbm[0].lastIndexOf(tbm[1]);
+          const bangEnd = bangStart + tbm[1].length;
+          const rawSlice = orig.slice(bangStart, bangEnd);
+          // Avoid consuming "!=" or similar already filtered; also keep single/multi ! at end
+          if (!isIgnored('pinned', rawSlice)) {
+            pinned = true;
+            hasPinnedToken = true;
+            consumeRange(bangStart, bangEnd, 'pinned', true);
+          }
+        }
+        // Star emoji
+        const starIdx = masked.indexOf('⭐');
+        if (starIdx !== -1 && !isIgnored('pinned', '⭐')) {
+          pinned = true;
+          hasPinnedToken = true;
+          consumeRange(starIdx, starIdx + '⭐'.length, 'pinned', true);
+        }
+        // D5: 重要 / 紧急 / 务必 mark focus ONLY, DO NOT delete from title
+        const importantRe = /(重要|紧急|务必)/g;
+        let im;
+        while ((im = importantRe.exec(masked)) !== null) {
+          const rawSlice = orig.slice(im.index, im.index + im[0].length);
+          if (!isIgnored('pinned', rawSlice)) {
+            if (!pinned) {
+              pinned = true;
+              hasPinnedToken = true;
+              markSpanOnly(im.index, im.index + im[0].length, 'pinned', true, { keepInTitle: true });
+            }
+            break;
+          }
+        }
+
+        // Step 4: Recurrence (MUST precede Date so 每周末 matches before 周末)
+        if (frequency === 'none') {
+          // Custom weekdays: 每周一三五 / 每周二、四 / 每周六日 / 每周三
+          const customRecRe = /每(?:个)?(?:周|星期|礼拜)((?:[一二三四五六日天](?:[、,和及与]|(?=[一二三四五六日天]))*)+)/g;
+          let crm;
+          while ((crm = customRecRe.exec(masked)) !== null) {
+            const rawSlice = orig.slice(crm.index, crm.index + crm[0].length);
+            if (isIgnored('freq', rawSlice)) continue;
+            const days = [];
+            for (const ch of crm[1]) {
+              const n = SMART_WEEKDAY_MAP[ch];
+              if (n && !days.includes(n)) days.push(n);
+            }
+            if (days.length) {
+              frequency = 'custom';
+              weekdays = days.sort((a, b) => a - b);
+              consumeRange(crm.index, crm.index + crm[0].length, 'freq', 'custom', { weekdays });
+              break;
+            }
+          }
+        }
+        if (frequency === 'none') {
+          const recPatterns = [
+            { re: /每周末/g, freq: 'weekends', days: [6, 7] },
+            { re: /每个工作日/g, freq: 'weekdays', days: [1, 2, 3, 4, 5] },
+            { re: /工作日(?![历表])/g, freq: 'weekdays', days: [1, 2, 3, 4, 5] },
+            { re: /(?:每天|每日)/g, freq: 'daily', days: [1, 2, 3, 4, 5, 6, 7] }
+          ];
+          for (const pat of recPatterns) {
+            let rm;
+            let matched = false;
+            while ((rm = pat.re.exec(masked)) !== null) {
+              const rawSlice = orig.slice(rm.index, rm.index + rm[0].length);
+              if (isIgnored('freq', rawSlice)) continue;
+              frequency = pat.freq;
+              weekdays = pat.days;
+              consumeRange(rm.index, rm.index + rm[0].length, 'freq', pat.freq, { weekdays: pat.days });
+              matched = true;
+              break;
+            }
+            if (matched) break;
+          }
+        }
+
+        // Optional recurrence endDate: 到月底 / 到12月31日 / 到2027-01-31 / 持续2周
+        if (frequency !== 'none') {
+          const endPatterns = [
+            {
+              re: /[到至](?:本)?月底/g,
+              fn: () => getMonthEndYMD(today)
+            },
+            {
+              re: /[到至](\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})[日号]?/g,
+              fn: m => makeValidYMD(Number(m[1]), Number(m[2]), Number(m[3]))
+            },
+            {
+              re: /[到至](\d{1,2}|[一二两三四五六七八九十]{1,2})月(\d{1,2}|[一二两三四五六七八九十]{1,3})[日号]?/g,
+              fn: m => {
+                const mo = parseChineseNumber(m[1]);
+                const da = parseChineseNumber(m[2]);
+                let cand = makeValidYMD(todayInfo.y, mo, da);
+                if (cand && cand < addDaysYMD(today, -30)) cand = makeValidYMD(todayInfo.y + 1, mo, da);
+                return cand;
+              }
+            },
+            {
+              re: /持续(\d+|[一二两三四五六七八九十]+)\s*(天|日|周|星期|礼拜)/g,
+              fn: m => {
+                const n = parseChineseNumber(m[1]);
+                if (!n || n < 1) return '';
+                const delta = (m[2] === '天' || m[2] === '日') ? n - 1 : n * 7 - 1;
+                return addDaysYMD(today, delta);
+              }
+            }
+          ];
+          for (const ep of endPatterns) {
+            let em;
+            let matched = false;
+            while ((em = ep.re.exec(masked)) !== null) {
+              const rawSlice = orig.slice(em.index, em.index + em[0].length);
+              if (isIgnored('endDate', rawSlice)) continue;
+              const cand = ep.fn(em);
+              if (cand) {
+                endDate = cand;
+                consumeRange(em.index, em.index + em[0].length, 'endDate', cand);
+                matched = true;
+                break;
+              }
+            }
+            if (matched) break;
+          }
+        }
+
+        // Step 5: Date parsing (benchmark = DEFAULT_TODAY; D3 for plain 周X)
+        if (!toBacklog) {
+          const tryDateRule = (re, resolver) => {
+            if (hasDateToken) return;
+            let dm;
+            while ((dm = re.exec(masked)) !== null) {
+              const rawSlice = orig.slice(dm.index, dm.index + dm[0].length);
+              if (isIgnored('date', rawSlice)) continue;
+              const res = resolver(dm);
+              if (res && res.date) {
+                date = res.date;
+                dateLabel = res.label || '';
+                if (res.impliedPeriod) {
+                  impliedPeriod = res.impliedPeriod;
+                  impliedPeriodSource = rawSlice;
+                }
+                hasDateToken = true;
+                consumeRange(dm.index, dm.index + dm[0].length, 'date', res.date, { label: dateLabel });
+                break;
+              }
+            }
+          };
+
+          const rollNextYearIfFarPast = (mo, da) => {
+            let cand = makeValidYMD(todayInfo.y, mo, da);
+            if (!cand) return '';
+            if (cand < addDaysYMD(today, -30)) {
+              cand = makeValidYMD(todayInfo.y + 1, mo, da);
+            }
+            return cand;
+          };
+
+          // 5.1 Full date YYYY-MM-DD / YYYY/M/D / YYYY年M月D[日号]?
+          tryDateRule(/(?<!\d)(\d{4})([-/.年])(\d{1,2})([-/.月])(\d{1,2})[日号]?(?!\d)/g, m => {
+            const sep1 = m[2], sep2 = m[4];
+            if ((sep1 === '年') !== (sep2 === '月')) return null;
+            const d = makeValidYMD(Number(m[1]), Number(m[3]), Number(m[5]));
+            return d ? { date: d, label: '' } : null;
+          });
+
+          // 5.2 Relative named days (long first)
+          tryDateRule(/(大后天|后天|今晚|今早|今天|今日|明晚|明早|明天|明日)/g, m => {
+            const t = m[1];
+            if (t === '大后天') return { date: addDaysYMD(today, 3), label: '大后天' };
+            if (t === '后天') return { date: addDaysYMD(today, 2), label: '后天' };
+            if (t === '今晚') return { date: today, label: '今天', impliedPeriod: '晚上' };
+            if (t === '今早') return { date: today, label: '今天', impliedPeriod: '早上' };
+            if (t === '今天' || t === '今日') return { date: today, label: '今天' };
+            if (t === '明晚') return { date: addDaysYMD(today, 1), label: '明天', impliedPeriod: '晚上' };
+            if (t === '明早') return { date: addDaysYMD(today, 1), label: '明天', impliedPeriod: '早上' };
+            if (t === '明天' || t === '明日') return { date: addDaysYMD(today, 1), label: '明天' };
+            return null;
+          });
+
+          // 5.3 Relative offset: 3天后 / 三天后 / 2周后 / 一周后
+          tryDateRule(/(\d+|[一二两三四五六七八九十]+)\s*(天|日|周|星期|礼拜)后/g, m => {
+            const n = parseChineseNumber(m[1]);
+            if (!n || n < 1 || n > 365) return null;
+            const isDay = m[2] === '天' || m[2] === '日';
+            const delta = isDay ? n : n * 7;
+            return { date: addDaysYMD(today, delta), label: isDay ? `${n}天后` : `${n}周后` };
+          });
+
+          // 5.4 Month end / next month start
+          tryDateRule(/(本月底|月底|下月初)/g, m => {
+            if (m[1] === '下月初') {
+              const nm = todayInfo.m === 12 ? 1 : todayInfo.m + 1;
+              const ny = todayInfo.m === 12 ? todayInfo.y + 1 : todayInfo.y;
+              return { date: makeValidYMD(ny, nm, 1), label: '下月初' };
+            }
+            return { date: getMonthEndYMD(today), label: '月底' };
+          });
+
+          // 5.5 下下周X
+          tryDateRule(/下下(?:周|星期|礼拜)([一二三四五六日天])/g, m => {
+            const wd = SMART_WEEKDAY_MAP[m[1]];
+            if (!wd) return null;
+            return { date: getWeekDates(shiftWeekId(todayWeekId, 2))[wd - 1], label: '下下周' };
+          });
+
+          // 5.6 下周X
+          tryDateRule(/下(?:周|星期|礼拜)([一二三四五六日天])/g, m => {
+            const wd = SMART_WEEKDAY_MAP[m[1]];
+            if (!wd) return null;
+            return { date: getWeekDates(shiftWeekId(todayWeekId, 1))[wd - 1], label: '下周' };
+          });
+
+          // 5.7 本周X / 这周X (always real current week)
+          tryDateRule(/(?:本周|这周|本星期|这星期|本礼拜|这礼拜)([一二三四五六日天])/g, m => {
+            const wd = SMART_WEEKDAY_MAP[m[1]];
+            if (!wd) return null;
+            return { date: getWeekDates(todayWeekId)[wd - 1], label: '本周' };
+          });
+
+          // 5.8 下周 (no weekday -> next Monday)
+          tryDateRule(/下(?:周|星期|礼拜)(?![一二三四五六日天])/g, () => ({
+            date: getWeekDates(shiftWeekId(todayWeekId, 1))[0],
+            label: '下周'
+          }));
+
+          // 5.9 Plain weekday 周X / 星期X / 礼拜X (D3: current browse week; jump next week if in today's week & past)
+          tryDateRule(/(?:周|星期|礼拜)([一二三四五六日天])/g, m => {
+            const wd = SMART_WEEKDAY_MAP[m[1]];
+            if (!wd) return null;
+            let cand = getWeekDates(browseWeekId)[wd - 1];
+            let label = '';
+            if (browseWeekId === todayWeekId && cand < today) {
+              cand = addDaysYMD(cand, 7);
+              label = '下周';
+            }
+            return { date: cand, label };
+          });
+
+          // 5.10 Standalone 周末 (每周末 already consumed in recurrence step)
+          tryDateRule(/周末/g, () => ({
+            date: getWeekDates(todayWeekId)[5],
+            label: '周末'
+          }));
+
+          // 5.11 M月D[日号]? (supports Chinese numerals)
+          tryDateRule(/(?<!\d)(\d{1,2}|[一二两三四五六七八九十]{1,2})月(\d{1,2}|[一二两三四五六七八九十]{1,3})[日号]?/g, m => {
+            const mo = parseChineseNumber(m[1]);
+            const da = parseChineseNumber(m[2]);
+            const d = rollNextYearIfFarPast(mo, da);
+            return d ? { date: d, label: '' } : null;
+          });
+
+          // 5.12 M-D / M/D / M.D (strict boundary to avoid 12.5万, v1.2, decimals, etc.)
+          tryDateRule(/(?<![\d./\-a-zA-Z第])(\d{1,2})([-/.])(\d{1,2})(?![\d.万亿千百元块折%％kKwWmMgG倍岁米斤克度号a-zA-Z])/g, m => {
+            const mo = Number(m[1]);
+            const da = Number(m[3]);
+            const d = rollNextYearIfFarPast(mo, da);
+            return d ? { date: d, label: '' } : null;
+          });
+
+          // 5.13 D号 / D日 (this month, next month if already past)
+          tryDateRule(/(?<![第\d月])(\d{1,2}|[一二两三四五六七八九十]{1,3})[号日]/g, m => {
+            const da = parseChineseNumber(m[1]);
+            if (!da || da < 1 || da > 31) return null;
+            let cand = makeValidYMD(todayInfo.y, todayInfo.m, da);
+            if (!cand || cand < today) {
+              const nm = todayInfo.m === 12 ? 1 : todayInfo.m + 1;
+              const ny = todayInfo.m === 12 ? todayInfo.y + 1 : todayInfo.y;
+              cand = makeValidYMD(ny, nm, da);
+            }
+            return cand ? { date: cand, label: '' } : null;
           });
         }
 
-        // 5. Parse time HH:mm or H:mm (ASCII or full-width colon)
-        text = text.replace(/(?:^|\s)([01]?\d|2[0-3])[:：]([0-5]\d)(?=\s|$)/g, (m, h, min) => {
-          time = `${String(Number(h)).padStart(2, '0')}:${min}`;
-          return ' ';
-        });
+        // Step 6: Time parsing
+        const tryTimeRange = () => {
+          if (time) return;
+          // 6.1a HH:mm - HH:mm
+          const colonRangeRe = /(?<![0-9:])([01]?\d|2[0-3]):([0-5]\d)\s*[-~到至—–]\s*([01]?\d|2[0-3]):([0-5]\d)(?![0-9:])/g;
+          let m;
+          while ((m = colonRangeRe.exec(masked)) !== null) {
+            const rawSlice = orig.slice(m.index, m.index + m[0].length);
+            if (isIgnored('time', rawSlice)) continue;
+            const s = formatHHMM(Number(m[1]), Number(m[2]));
+            const e = formatHHMM(Number(m[3]), Number(m[4]));
+            if (s && e) {
+              time = s;
+              timeRange = { start: s, end: e };
+              noteAppend = `⏱ ${s}–${e}`;
+              consumeRange(m.index, m.index + m[0].length, 'time', s, { range: timeRange });
+              return;
+            }
+          }
+          // 6.1b Chinese hour range e.g. 下午3点到5点 / 3点到5点 / 9点半到11点
+          const cnRangeRe = /(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|晚间|夜里|夜间)?(\d{1,2}|[一二两三四五六七八九十]{1,2})[点时](半|一刻|三刻|[0-5]?\d分?)?\s*(?:[-~到至—–])\s*(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|晚间|夜里|夜间)?(\d{1,2}|[一二两三四五六七八九十]{1,2})[点时](半|一刻|三刻|[0-5]?\d分?)?/g;
+          while ((m = cnRangeRe.exec(masked)) !== null) {
+            const rawSlice = orig.slice(m.index, m.index + m[0].length);
+            if (isIgnored('time', rawSlice)) continue;
+            const p1 = m[1] || impliedPeriod;
+            const p2 = m[4] || p1;
+            const h1 = applyPeriodToHour(parseChineseNumber(m[2]), p1);
+            const min1 = parseMinutePart(m[3]);
+            const h2 = applyPeriodToHour(parseChineseNumber(m[5]), p2);
+            const min2 = parseMinutePart(m[6]);
+            const s = formatHHMM(h1, min1);
+            const e = formatHHMM(h2, min2);
+            if (s && e) {
+              time = s;
+              timeRange = { start: s, end: e };
+              noteAppend = `⏱ ${s}–${e}`;
+              consumeRange(m.index, m.index + m[0].length, 'time', s, { range: timeRange });
+              return;
+            }
+          }
+        };
+        tryTimeRange();
 
-        const title = text.replace(/\s+/g, ' ').trim();
+        // 6.2 Period + Chinese hour/min
+        if (!time) {
+          const pTimeRe = /(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|晚间|夜里|夜间)\s*(?<![a-zA-Z0-9.])(\d{1,2}|[一二两三四五六七八九十]{1,2})[点时](?:(半|一刻|三刻|([0-5]?\d)分?|钟))?/g;
+          let m;
+          while ((m = pTimeRe.exec(masked)) !== null) {
+            const rawSlice = orig.slice(m.index, m.index + m[0].length);
+            if (isIgnored('time', rawSlice)) continue;
+            const h = applyPeriodToHour(parseChineseNumber(m[2]), m[1]);
+            const min = m[3] === '钟' ? 0 : parseMinutePart(m[3]);
+            const formatted = formatHHMM(h, min);
+            if (formatted) {
+              time = formatted;
+              consumeRange(m.index, m.index + m[0].length, 'time', formatted);
+              break;
+            }
+          }
+        }
+
+        // 6.3 AM/PM e.g. 3pm / 3:30pm / 9am
+        if (!time) {
+          const ampmRe = /(?<![a-zA-Z0-9])(1[0-2]|0?\d)(?::([0-5]\d))?\s*(am|pm)(?![a-zA-Z0-9])/gi;
+          let m;
+          while ((m = ampmRe.exec(masked)) !== null) {
+            const rawSlice = orig.slice(m.index, m.index + m[0].length);
+            if (isIgnored('time', rawSlice)) continue;
+            let h = Number(m[1]);
+            const min = m[2] ? Number(m[2]) : 0;
+            const mer = m[3].toLowerCase();
+            if (mer === 'pm' && h >= 1 && h <= 11) h += 12;
+            if (mer === 'am' && h === 12) h = 0;
+            const formatted = formatHHMM(h, min);
+            if (formatted) {
+              time = formatted;
+              consumeRange(m.index, m.index + m[0].length, 'time', formatted);
+              break;
+            }
+          }
+        }
+
+        // 6.4 24h HH:mm (no space restriction)
+        if (!time) {
+          const colonRe = /(?<![0-9:])([01]?\d|2[0-3]):([0-5]\d)(?![0-9:])/g;
+          let m;
+          while ((m = colonRe.exec(masked)) !== null) {
+            const rawSlice = orig.slice(m.index, m.index + m[0].length);
+            if (isIgnored('time', rawSlice)) continue;
+            const formatted = formatHHMM(Number(m[1]), Number(m[2]));
+            if (formatted) {
+              time = formatted;
+              consumeRange(m.index, m.index + m[0].length, 'time', formatted);
+              break;
+            }
+          }
+        }
+
+        // 6.5 Standalone Chinese hour/min e.g. 3点 / 3点半 / 15点 / 3点15 / 3点一刻 / 3点三刻 / 3点15分 / 3时
+        if (!time) {
+          const cnTimeRe = /(?<![a-zA-Z0-9.])(\d{1,2}|[一二两三四五六七八九十]{1,2})[点时](?:(半|一刻|三刻|([0-5]?\d)分?|钟))?/g;
+          let m;
+          while ((m = cnTimeRe.exec(masked)) !== null) {
+            const rawSlice = orig.slice(m.index, m.index + m[0].length);
+            if (isIgnored('time', rawSlice)) continue;
+            // Guard against Chinese "一点" meaning "a little" (e.g. 快一点完成 / 多喝一点水)
+            if (m[1] === '一' && !m[2]) continue;
+            const hRaw = parseChineseNumber(m[1]);
+            const h = applyPeriodToHour(hRaw, impliedPeriod);
+            const min = m[2] === '钟' ? 0 : parseMinutePart(m[2]);
+            const formatted = formatHHMM(h, min);
+            if (formatted) {
+              time = formatted;
+              consumeRange(m.index, m.index + m[0].length, 'time', formatted);
+              break;
+            }
+          }
+        }
+
+        // 6.6 Standalone pure period word (D4: fill default time; strict boundary so 下午茶 is NOT matched)
+        if (!time) {
+          const purePeriodRe = /(?:^|[\s,;])(清晨|早上|早晨|上午|中午|下午|傍晚|晚上|晚间)(?=$|[\s,;])/g;
+          let m;
+          while ((m = purePeriodRe.exec(masked)) !== null) {
+            const pWord = m[1];
+            const pStart = m.index + m[0].indexOf(pWord);
+            const pEnd = pStart + pWord.length;
+            const rawSlice = orig.slice(pStart, pEnd);
+            if (isIgnored('time', rawSlice)) continue;
+            const defTime = SMART_PERIOD_DEFAULTS[pWord];
+            if (defTime) {
+              time = defTime;
+              isDefaultTime = true;
+              consumeRange(pStart, pEnd, 'time', defTime, { isDefault: true });
+              break;
+            }
+          }
+        }
+
+        // 6.7 Implied period from 今晚/明晚/今早/明早 when no explicit time given (D4)
+        if (!time && impliedPeriod && !isIgnored('time', impliedPeriodSource || impliedPeriod)) {
+          const defTime = SMART_PERIOD_DEFAULTS[impliedPeriod];
+          if (defTime) {
+            time = defTime;
+            isDefaultTime = true;
+            spans.push({
+              key: buildSpanKey('time', impliedPeriodSource || impliedPeriod),
+              type: 'time',
+              raw: impliedPeriodSource || impliedPeriod,
+              start: -1,
+              end: -1,
+              value: defTime,
+              removable: true,
+              isDefault: true,
+              keepInTitle: true
+            });
+          }
+        }
+
+        // Step 7: Category name prefix (e.g. "工作：写周报") if no explicit tag
+        if (categorySource === 'default' && !overrideCategoryId) {
+          const trimmedLead = masked.search(/\S/);
+          if (trimmedLead !== -1) {
+            const sliceFromLead = masked.slice(trimmedLead);
+            const sortedCats = [...categories].sort((a, b) => b.name.length - a.name.length);
+            for (const cat of sortedCats) {
+              if (!cat.name) continue;
+              const escapedName = cat.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const prefRe = new RegExp(`^${escapedName}(?:\\s*[:]|\\s+)`);
+              const pm = prefRe.exec(sliceFromLead);
+              if (pm) {
+                const rawSlice = orig.slice(trimmedLead, trimmedLead + cat.name.length);
+                if (!isIgnored('category', rawSlice)) {
+                  categoryId = cat.id;
+                  matchedCatName = cat.name;
+                  categorySource = 'name';
+                  consumeRange(trimmedLead, trimmedLead + pm[0].length, 'category', cat.id, { source: 'name' });
+                }
+                break;
+              }
+            }
+          }
+        }
+
+        // Step 8: Build title from unconsumed characters of orig
+        let rawTitle = '';
+        let inRemovedRun = false;
+        for (let i = 0; i < orig.length; i++) {
+          if (masked[i] === ' ' && orig[i] !== ' ') {
+            if (!inRemovedRun) {
+              rawTitle += ' ';
+              inRemovedRun = true;
+            }
+          } else {
+            rawTitle += orig[i];
+            inRemovedRun = false;
+          }
+        }
+        const title = rawTitle.replace(/\s+/g, ' ').trim();
+
+        // Step 9: Category inference (override > tag > name > keyword > history > default)
+        if (overrideCategoryId && categories.some(c => c.id === overrideCategoryId)) {
+          categoryId = overrideCategoryId;
+          matchedCatName = getCategory(categoryId).name;
+          categorySource = 'override';
+        } else if (categorySource === 'default') {
+          const kwCat = inferCategoryByKeywords(title || orig, categories);
+          if (kwCat) {
+            categoryId = kwCat.id;
+            matchedCatName = kwCat.name;
+            categorySource = 'keyword';
+          } else {
+            const histCat = inferCategoryByHistory(title, Array.isArray(state.tasks) ? state.tasks : [], categories);
+            if (histCat) {
+              categoryId = histCat.id;
+              matchedCatName = histCat.name;
+              categorySource = 'history';
+            }
+          }
+        }
+
+        const finalCat = getCategory(categoryId);
+        const finalDate = toBacklog ? '' : date;
+        const dateInPast = Boolean(!toBacklog && hasDateToken && finalDate && finalDate < today);
+        let timePassed = false;
+        if (!toBacklog && !hasDateToken && finalDate === today && time) {
+          let nowHHMM = options.nowTime || '';
+          if (!nowHHMM) {
+            const nowDt = new Date();
+            nowHHMM = formatHHMM(nowDt.getHours(), nowDt.getMinutes());
+          }
+          if (nowHHMM && time < nowHHMM) timePassed = true;
+        }
+
         return {
           title,
-          categoryId,
-          hasCategoryTag: Boolean(matchedCatName),
-          categoryName: matchedCatName || getCategory(categoryId).name,
-          categoryColor: getCategory(categoryId).color,
-          date: toBacklog ? '' : date,
+          categoryId: finalCat.id,
+          hasCategoryTag: categorySource === 'tag' || categorySource === 'name' || categorySource === 'override',
+          categorySource,
+          categoryName: matchedCatName || finalCat.name,
+          categoryColor: finalCat.color,
+          date: finalDate,
           hasDateToken,
+          dateLabel,
+          dateInPast,
           toBacklog,
           time,
+          isDefaultTime,
+          timeRange,
+          noteAppend,
+          timePassed,
           pinned,
-          frequency
+          hasPinnedToken,
+          frequency,
+          weekdays,
+          endDate,
+          spans
         };
       }
 
@@ -3357,7 +4187,12 @@
       });
 
       document.addEventListener('click', e => {
-        if (!floatingMenuEl.hidden && !floatingMenuEl.contains(e.target) && !e.target.closest('[data-action="open-missed-menu"]')) {
+        if (
+          !floatingMenuEl.hidden
+          && !floatingMenuEl.contains(e.target)
+          && !e.target.closest('[data-action="open-missed-menu"]')
+          && !e.target.closest('[data-action="pick-quick-category"]')
+        ) {
           hideFloatingMenu();
         }
       });
@@ -3730,29 +4565,60 @@
         showToast('已移回待攻坚任务与灵感池');
       }
 
+      // Interactive quick-parse chip state (reset on submit or Esc)
+      let quickIgnoredSpans = new Set();
+      let quickCategoryOverrideId = '';
+
+      function resetQuickParseOverrides() {
+        quickIgnoredSpans.clear();
+        quickCategoryOverrideId = '';
+      }
+
+      function pruneQuickIgnoredSpans(rawVal) {
+        const text = String(rawVal || '');
+        if (!text.trim()) {
+          resetQuickParseOverrides();
+          return;
+        }
+        for (const key of Array.from(quickIgnoredSpans)) {
+          const sepIdx = key.indexOf(':');
+          const rawToken = sepIdx !== -1 ? key.slice(sepIdx + 1) : key;
+          if (!rawToken || !text.includes(rawToken)) {
+            quickIgnoredSpans.delete(key);
+          }
+        }
+      }
+
       function submitSmartQuickAdd(rawInput, defaultDate) {
-        const parsed = parseSmartTaskInput(rawInput, defaultDate);
+        const parsed = parseSmartTaskInput(rawInput, defaultDate, {
+          ignoredSpans: quickIgnoredSpans,
+          overrideCategoryId: quickCategoryOverrideId
+        });
         if (!parsed.title) {
-          showToast('请输入任务名称，例如：#AI 14:00 模型测试');
+          showToast('请输入任务名称，例如：明天下午3点 和客户开会');
           return false;
         }
 
         if (parsed.frequency !== 'none' && !parsed.toBacklog) {
           const startDate = parsed.date || DEFAULT_TODAY;
+          const ruleWeekdays = getRuleWeekdays(parsed.frequency, parsed.weekdays || []);
+          const ruleEndDate = (parsed.endDate && parsed.endDate >= startDate) ? parsed.endDate : '';
           const rule = {
             id: generateId('rule'),
             title: parsed.title,
+            ...(parsed.noteAppend ? { note: parsed.noteAppend } : {}),
             categoryId: parsed.categoryId,
             goalId: '',
             time: parsed.time || '',
             frequency: parsed.frequency,
-            weekdays: getRuleWeekdays(parsed.frequency, []),
+            weekdays: ruleWeekdays,
             startDate,
+            ...(ruleEndDate ? { endDate: ruleEndDate } : {}),
             active: true,
             skipDates: []
           };
           state.recurringRules.push(rule);
-          const firstMatch = findFirstMatchingDate(startDate, parsed.frequency, rule.weekdays);
+          const firstMatch = findFirstMatchingDate(startDate, parsed.frequency, rule.weekdays, ruleEndDate);
           const dates = Array.from(new Set([
             startDate,
             ...getWeekDates(getISOWeekInfo(startDate).weekId),
@@ -3765,9 +4631,13 @@
             const instance = state.tasks.find(t => t.ruleId === rule.id && t.date === targetDate);
             if (instance) instance.pinned = true;
           }
+          resetQuickParseOverrides();
           persistState();
           render();
-          showToast(`已创建周期任务「${parsed.title}」(${FREQ_LABELS[parsed.frequency]})`);
+          const freqLabel = parsed.frequency === 'custom'
+            ? formatWeekdaysSummaryZH(ruleWeekdays)
+            : (FREQ_LABELS[parsed.frequency] || '周期');
+          showToast(`已创建周期任务「${parsed.title}」(${freqLabel}${ruleEndDate ? ` · 至 ${formatMonthDayDot(ruleEndDate)}` : ''})`);
           return true;
         }
 
@@ -3776,6 +4646,7 @@
         state.tasks.push({
           id: generateId('t'),
           title: parsed.title,
+          ...(parsed.noteAppend ? { note: parsed.noteAppend } : {}),
           categoryId: parsed.categoryId,
           goalId: '',
           date: targetDate,
@@ -3785,6 +4656,7 @@
           pinned: parsed.pinned,
           order: maxOrder + 1
         });
+        resetQuickParseOverrides();
         persistState();
         render();
         showToast(targetDate
@@ -3879,24 +4751,77 @@
       function updateQuickParsePreview(inputEl, previewEl, defaultDate) {
         const val = inputEl.value.trim();
         if (!val) {
+          resetQuickParseOverrides();
           previewEl.hidden = true;
           previewEl.innerHTML = '';
           return;
         }
-        const parsed = parseSmartTaskInput(val, defaultDate);
-        const freqBadge = parsed.frequency !== 'none'
-          ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${FREQ_LABELS[parsed.frequency]}</span>`
+        pruneQuickIgnoredSpans(val);
+        const parsed = parseSmartTaskInput(val, defaultDate, {
+          ignoredSpans: quickIgnoredSpans,
+          overrideCategoryId: quickCategoryOverrideId
+        });
+        const findSpan = type => parsed.spans.find(s => s.type === type);
+        const catSpan = findSpan('category');
+        const dateSpan = findSpan('date');
+        const timeSpan = findSpan('time');
+        const freqSpan = findSpan('freq');
+        const endDateSpan = findSpan('endDate');
+        const pinSpan = findSpan('pinned');
+        const backlogSpan = findSpan('backlog');
+
+        const renderRemoveBtn = span => span && span.removable
+          ? `<button class="kb-parse-x" type="button" data-action="ignore-parse-span" data-span-key="${esc(span.key)}" title="忽略此识别结果" aria-label="忽略此识别结果">×</button>`
           : '';
-        const dateBadge = parsed.toBacklog
-          ? `<span class="kb-parse-tag">⚡ 放入灵感池</span>`
-          : `<span class="kb-parse-tag">📅 ${formatMonthDayDot(parsed.date)}</span>`;
+
+        const isInferredCat = parsed.categorySource === 'keyword' || parsed.categorySource === 'history';
+        const catChip = `
+          <span class="kb-parse-tag is-clickable" data-action="pick-quick-category" title="点击切换分类">
+            <span class="kb-filter-dot" style="background:${esc(parsed.categoryColor)};"></span>
+            <span>${esc(parsed.categoryName)}</span>
+            ${isInferredCat ? `<span class="kb-parse-sub">(推断)</span>` : ''}
+            ${catSpan ? renderRemoveBtn(catSpan) : ''}
+          </span>
+        `;
+
+        let dateChip = '';
+        if (parsed.toBacklog) {
+          dateChip = `<span class="kb-parse-tag">⚡ 放入灵感池${renderRemoveBtn(backlogSpan)}</span>`;
+        } else {
+          const dayInfo = formatDayHeaderZH(parsed.date);
+          const relSuffix = parsed.dateLabel ? ` <span class="kb-parse-sub">${esc(parsed.dateLabel)}</span>` : '';
+          const warnCls = parsed.dateInPast ? ' is-warn' : '';
+          const pastHint = parsed.dateInPast ? ` <span class="kb-parse-sub">⚠ 已过去</span>` : '';
+          dateChip = `<span class="kb-parse-tag${warnCls}">📅 ${esc(dayInfo.weekdayZh)} ${esc(formatMonthDayDot(parsed.date))}${relSuffix}${pastHint}${renderRemoveBtn(dateSpan)}</span>`;
+        }
+
+        const timeChip = parsed.time
+          ? `<span class="kb-parse-tag${parsed.timePassed ? ' is-warn' : ''}">⏰ ${esc(parsed.time)}${parsed.isDefaultTime ? ` <span class="kb-parse-sub">(默认)</span>` : ''}${parsed.timePassed ? ` <span class="kb-parse-sub">⚠ 时间已过</span>` : ''}${renderRemoveBtn(timeSpan)}</span>`
+          : '';
+
+        const noteRangeChip = parsed.noteAppend
+          ? `<span class="kb-parse-tag" title="将写入任务备注首行">${esc(parsed.noteAppend)}</span>`
+          : '';
+
+        const freqLabel = parsed.frequency === 'custom'
+          ? formatWeekdaysSummaryZH(parsed.weekdays)
+          : (FREQ_LABELS[parsed.frequency] || '周期');
+        const freqBadge = parsed.frequency !== 'none'
+          ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${esc(freqLabel)}${parsed.endDate ? ` <span class="kb-parse-sub">至 ${esc(formatMonthDayDot(parsed.endDate))}</span>` : ''}${renderRemoveBtn(freqSpan)}${endDateSpan && !freqSpan ? renderRemoveBtn(endDateSpan) : ''}</span>`
+          : '';
+
+        const pinBadge = parsed.pinned
+          ? `<span class="kb-parse-tag" style="color:var(--kb-amber);">★ 重点${renderRemoveBtn(pinSpan)}</span>`
+          : '';
+
         previewEl.innerHTML = `
           <span style="color:var(--kb-muted);">实时解析：</span>
-          <span class="kb-parse-tag"><span class="kb-filter-dot" style="background:${parsed.categoryColor};"></span>${esc(parsed.categoryName)}</span>
-          ${dateBadge}
-          ${parsed.time ? `<span class="kb-parse-tag">⏰ ${esc(parsed.time)}</span>` : ''}
+          ${catChip}
+          ${dateChip}
+          ${timeChip}
+          ${noteRangeChip}
           ${freqBadge}
-          ${parsed.pinned ? `<span class="kb-parse-tag" style="color:var(--kb-amber);">★ 今日重点</span>` : ''}
+          ${pinBadge}
           <span class="kb-parse-tag">📝 ${esc(parsed.title || '（待补充标题）')}</span>
         `;
         previewEl.hidden = false;
@@ -4051,7 +4976,7 @@
                 </div>
               </div>
 
-              ${renderQuickBarHtml('快速新建 (按 N 聚焦)：如 "#AI 14:00 模型测试"、"#个人 每天 21:00 阅读" 或 "#电商 选品 !重点"')}
+              ${renderQuickBarHtml('如「明天下午3点 和客户开会」「每周一三五 晚上8点 跑步」「灵感：做个小程序」')}
 
               <div class="kb-today-list" id="todayTaskList">
                 ${tasksHtml}
@@ -4361,7 +5286,7 @@
                 </div>
               </div>
 
-              ${renderQuickBarHtml('快速新建 (按 N 聚焦)：如 "#AI 14:00 模型测试"、"#电商 周三 09:30 上新 !重点" 或 "#灵感 研究Agent"')}
+              ${renderQuickBarHtml('如「明天下午3点 和客户开会」「每周一三五 晚上8点 跑步」「灵感：做个小程序」')}
 
               <div class="kb-columns-scroll">
                 <div class="kb-columns-grid ${ui.weekendMerged ? 'weekend-merged' : 'weekend-split'}" id="weekColumnsGrid">
@@ -4528,18 +5453,19 @@
 
         const val = String(rawVal || '');
         const parsed = parseSmartTaskInput(val, modalSyncSnapshot.date || DEFAULT_TODAY);
-        const hasCat = parsed.hasCategoryTag;
+        const hasCat = parsed.categorySource !== 'default';
         const hasDate = parsed.toBacklog || parsed.hasDateToken;
         const hasTime = Boolean(parsed.time);
         const hasPinned = Boolean(parsed.pinned);
         const hasFreq = parsed.frequency !== 'none';
-        const hasAny = hasCat || hasDate || hasTime || hasPinned || hasFreq;
+        const hasAny = hasCat || hasDate || hasTime || hasPinned || hasFreq || Boolean(parsed.endDate) || Boolean(parsed.noteAppend);
 
         const catSel = document.getElementById('taskCategorySelect');
         const dateInput = document.getElementById('taskDateInput');
         const timeInput = document.getElementById('taskTimeInput');
         const pinnedInput = document.getElementById('taskPinnedInput');
         const recSel = document.getElementById('taskRecurrenceSelect');
+        const endDateInput = document.getElementById('taskEndDateInput');
 
         if (!modalManualOverrides.categoryId) {
           if (hasCat) {
@@ -4587,6 +5513,12 @@
         if (!modalManualOverrides.frequency) {
           if (hasFreq) {
             recSel.value = parsed.frequency;
+            if (parsed.frequency === 'custom' && Array.isArray(parsed.weekdays) && parsed.weekdays.length) {
+              setCustomWeekdaysSelection(parsed.weekdays);
+            }
+            if (parsed.endDate && endDateInput && !endDateInput.value) {
+              endDateInput.value = parsed.endDate;
+            }
             modalLastParsedFlags.frequency = true;
           } else if (modalLastParsedFlags.frequency) {
             recSel.value = modalSyncSnapshot.frequency;
@@ -4608,12 +5540,13 @@
 
         const val = document.getElementById('taskTitleInput').value;
         const parsed = parseSmartTaskInput(val, modalSyncSnapshot.date || DEFAULT_TODAY);
-        const hasAny = parsed.hasCategoryTag
+        const hasAny = parsed.categorySource !== 'default'
           || parsed.toBacklog
           || parsed.hasDateToken
           || Boolean(parsed.time)
           || Boolean(parsed.pinned)
-          || parsed.frequency !== 'none';
+          || parsed.frequency !== 'none'
+          || Boolean(parsed.noteAppend);
 
         if (!hasAny) {
           hintEl.hidden = true;
@@ -4626,17 +5559,21 @@
         const effFreq = effDate ? document.getElementById('taskRecurrenceSelect').value : 'none';
         const effCat = getCategory(document.getElementById('taskCategorySelect').value);
         const effPinned = document.getElementById('taskPinnedInput').checked;
+        const isInferredCat = !modalManualOverrides.categoryId
+          && (parsed.categorySource === 'keyword' || parsed.categorySource === 'history')
+          && effCat.id === parsed.categoryId;
         const freqLabel = effFreq === 'custom'
           ? formatWeekdaysSummaryZH(getCheckedCustomWeekdays())
           : (FREQ_LABELS[effFreq] || '周期');
         const showDateTag = !effDate || parsed.toBacklog || parsed.hasDateToken || modalManualOverrides.date;
 
         const tags = [
-          `<span class="kb-parse-tag">${esc(effCat.name)}</span>`,
+          `<span class="kb-parse-tag">${esc(effCat.name)}${isInferredCat ? ' <span class="kb-parse-sub">(推断)</span>' : ''}</span>`,
           !effDate
             ? `<span class="kb-parse-tag">⚡ 放入灵感池</span>`
-            : (showDateTag ? `<span class="kb-parse-tag">${esc(formatMonthDayDot(effDate))}</span>` : ''),
-          effDate ? `<span class="kb-parse-tag">${effTime ? esc(effTime) : '全天'}</span>` : '',
+            : (showDateTag ? `<span class="kb-parse-tag${parsed.dateInPast && !modalManualOverrides.date ? ' is-warn' : ''}">${esc(formatMonthDayDot(effDate))}</span>` : ''),
+          effDate ? `<span class="kb-parse-tag${parsed.timePassed && !modalManualOverrides.time ? ' is-warn' : ''}">${effTime ? esc(effTime) : '全天'}</span>` : '',
+          parsed.noteAppend ? `<span class="kb-parse-tag">${esc(parsed.noteAppend)}</span>` : '',
           effFreq !== 'none' ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${esc(freqLabel)}</span>` : '',
           effPinned ? `<span class="kb-parse-tag">★ 重点</span>` : '',
           `<span class="kb-parse-tag">${esc(parsed.title || val.trim())}</span>`
@@ -5417,6 +6354,35 @@
             }
             break;
           }
+          case 'ignore-parse-span': {
+            e.stopPropagation();
+            const spanKey = target.dataset.spanKey;
+            if (spanKey) {
+              quickIgnoredSpans.add(spanKey);
+              const inputEl = document.getElementById('quickAddInput');
+              const previewEl = document.getElementById('quickParsePreview');
+              if (inputEl && previewEl) {
+                const fallback = ui.activeTab === 'today' ? ui.selectedDate : DEFAULT_TODAY;
+                updateQuickParsePreview(inputEl, previewEl, fallback);
+              }
+            }
+            break;
+          }
+          case 'pick-quick-category': {
+            e.stopPropagation();
+            const inputEl = document.getElementById('quickAddInput');
+            const previewEl = document.getElementById('quickParsePreview');
+            if (!inputEl || !previewEl) break;
+            const fallback = ui.activeTab === 'today' ? ui.selectedDate : DEFAULT_TODAY;
+            showFloatingMenu(target, state.categories.map(cat => ({
+              html: `<span class="kb-filter-dot" style="background:${esc(cat.color)};"></span><span>${esc(cat.name)}</span>`,
+              onClick: () => {
+                quickCategoryOverrideId = cat.id;
+                updateQuickParsePreview(inputEl, previewEl, fallback);
+              }
+            })));
+            break;
+          }
           case 'purge-demo-data':
             purgeDemoData();
             break;
@@ -5568,6 +6534,19 @@
           e.preventDefault();
           const fallback = ui.activeTab === 'today' ? ui.selectedDate : DEFAULT_TODAY;
           submitSmartQuickAdd(e.target.value, fallback);
+        } else if (e.target.id === 'quickAddInput' && e.key === 'Escape') {
+          if (e.target.value || quickIgnoredSpans.size || quickCategoryOverrideId) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.target.value = '';
+            resetQuickParseOverrides();
+            hideFloatingMenu();
+            const previewEl = document.getElementById('quickParsePreview');
+            if (previewEl) {
+              previewEl.hidden = true;
+              previewEl.innerHTML = '';
+            }
+          }
         }
       });
 
@@ -5953,10 +6932,14 @@
           return;
         }
 
+        let parsedNoteAppend = '';
         if (!id) {
           const smart = syncSmartTitleToForm(rawTitle);
           if (smart && smart.hasAny && smart.parsed.title) {
             rawTitle = smart.parsed.title;
+          }
+          if (smart && smart.parsed && smart.parsed.noteAppend) {
+            parsedNoteAppend = smart.parsed.noteAppend;
           }
         }
 
@@ -5970,7 +6953,10 @@
           forceClearTemporalInput(taskEndDateInputEl, '2000-01-01');
         }
 
-        const note = document.getElementById('taskNoteInput').value.trim();
+        const rawNote = document.getElementById('taskNoteInput').value.trim();
+        const note = (parsedNoteAppend && !rawNote.includes(parsedNoteAppend))
+          ? (rawNote ? `${parsedNoteAppend}\n${rawNote}` : parsedNoteAppend)
+          : rawNote;
         const categoryId = document.getElementById('taskCategorySelect').value;
         const goalId = document.getElementById('taskGoalSelect').value;
         const date = taskDateInputEl.value.trim();
