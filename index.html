@@ -1138,6 +1138,98 @@
     .kb-star-mini { color: var(--kb-amber); font-size: 11px; line-height: 1; }
     .kb-repeat-mini { color: var(--kb-blue); font-size: 10.5px; line-height: 1; }
     .kb-note-mini { color: var(--kb-muted); display: inline-flex; align-items: center; line-height: 1; flex-shrink: 0; }
+    .kb-cal-mini { font-size: 10.5px; line-height: 1; flex-shrink: 0; opacity: 0.85; }
+    .kb-cal-section {
+      border-top: 1px solid var(--kb-border);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .kb-cal-section-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--kb-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .kb-cal-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--kb-text);
+      cursor: pointer;
+    }
+    .kb-cal-toggle input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--kb-blue);
+    }
+    .kb-cal-cat-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .kb-cal-cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--kb-border);
+      background: var(--kb-surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--kb-text-secondary);
+      cursor: pointer;
+    }
+    .kb-cal-cat-chip.checked {
+      border-color: var(--kb-blue);
+      background: var(--kb-blue-soft);
+      color: var(--kb-text);
+    }
+    .kb-cal-cat-chip input { margin: 0; accent-color: var(--kb-blue); }
+    .kb-cal-sub-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .kb-cal-sub-row .kb-input { flex: 1; min-width: 180px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+    .kb-cal-status {
+      font-size: 12px;
+      color: var(--kb-text-secondary);
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kb-cal-status .is-err { color: var(--kb-red); font-weight: 600; }
+    .kb-cal-details {
+      font-size: 12px;
+      color: var(--kb-text-secondary);
+      background: var(--kb-surface);
+      border: 1px solid var(--kb-border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .kb-cal-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--kb-text);
+    }
+    .kb-cal-details ol {
+      margin: 7px 0 2px;
+      padding-left: 18px;
+      line-height: 1.55;
+    }
 
     .kb-col-add-btn {
       width: 100%;
@@ -1788,6 +1880,32 @@
           <div id="taskRecurringEndQuickBtns" class="kb-quick-days"></div>
         </div>
         <div id="taskScheduleSummary" class="kb-schedule-summary" hidden></div>
+        <div class="kb-field-row" id="taskCalendarGroup" hidden>
+          <div class="kb-field">
+            <div class="kb-field-head">
+              <label class="kb-label" for="taskCalendarModeSelect">📅 日历提醒</label>
+              <span id="taskCalendarFollowHint" style="font-size:11px;color:var(--kb-muted);"></span>
+            </div>
+            <select id="taskCalendarModeSelect" class="kb-select">
+              <option value="follow">跟随类别（默认）</option>
+              <option value="on">单独开启</option>
+              <option value="syncNoAlert">只同步不提醒</option>
+              <option value="off">不同步</option>
+            </select>
+          </div>
+          <div class="kb-field" id="taskAlertMinutesWrap">
+            <label class="kb-label" for="taskAlertMinutesSelect">提前提醒</label>
+            <select id="taskAlertMinutesSelect" class="kb-select">
+              <option value="">使用默认设置</option>
+              <option value="0">准点 (0 分钟)</option>
+              <option value="5">提前 5 分钟</option>
+              <option value="10">提前 10 分钟</option>
+              <option value="15">提前 15 分钟</option>
+              <option value="30">提前 30 分钟</option>
+              <option value="60">提前 60 分钟</option>
+            </select>
+          </div>
+        </div>
         <div class="kb-field">
           <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0;">
             <input id="taskPinnedInput" type="checkbox" style="width:16px;height:16px;accent-color:var(--kb-amber);" />
@@ -2016,7 +2134,7 @@
 
   <!-- Settings Modal -->
   <div id="settingsModalBackdrop" class="kb-modal-backdrop" hidden>
-    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="kb-modal wide" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" style="max-height:88vh;overflow-y:auto;">
       <div class="kb-modal-head">
         <h2 id="settingsModalTitle" class="kb-modal-title">⚙️ 看板设置</h2>
         <button id="settingsModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
@@ -2035,6 +2153,104 @@
         <div class="kb-review-snapshot" style="font-size:12px;color:var(--kb-text-secondary);">
           自动关闭会在打开页面或跨零点时执行一次；被标记为「未完成」的任务仍计入完成率分母，且可随时恢复为待办或补记完成。
         </div>
+
+        <section class="kb-cal-section" aria-label="日历同步设置">
+          <div class="kb-cal-section-title">
+            <span>📅 日历同步（单向同步至 macOS 日历）</span>
+            <label class="kb-cal-toggle">
+              <input id="calSyncEnabledInput" type="checkbox" />
+              <span>启用同步</span>
+            </label>
+          </div>
+
+          <div class="kb-field-row">
+            <div class="kb-field">
+              <label class="kb-label" for="calWorkerUrlInput">Worker 地址（必须为 https://）</label>
+              <input id="calWorkerUrlInput" class="kb-input" type="url" placeholder="https://task-kanban-cal-sync.xxx.workers.dev" autocomplete="off" />
+            </div>
+            <div class="kb-field">
+              <div class="kb-field-head">
+                <label class="kb-label" for="calWriteKeyInput">写入密钥（仅存本地，不导出）</label>
+                <span id="calWriteKeyStatus" style="font-size:11px;color:var(--kb-muted);">未设置</span>
+              </div>
+              <div class="kb-cal-sub-row">
+                <input id="calWriteKeyInput" class="kb-input" type="password" placeholder="输入 WRITE_KEY（留空则保留已保存密钥）" autocomplete="new-password" />
+                <button id="calClearKeyBtn" class="kb-btn kb-btn-sm" type="button" title="清除本地保存的写入密钥">清除</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kb-field">
+            <label class="kb-label">默认同步的类别（任务可单独覆盖）</label>
+            <div id="calCategoryChecks" class="kb-cal-cat-grid"></div>
+          </div>
+
+          <div class="kb-field-row">
+            <div class="kb-field">
+              <label class="kb-label" for="calDefaultAlertSelect">默认提前提醒（定时任务）</label>
+              <select id="calDefaultAlertSelect" class="kb-select">
+                <option value="0">准点 (0 分钟)</option>
+                <option value="5">提前 5 分钟</option>
+                <option value="10">提前 10 分钟</option>
+                <option value="15">提前 15 分钟</option>
+                <option value="30">提前 30 分钟</option>
+                <option value="60">提前 60 分钟</option>
+              </select>
+            </div>
+            <div class="kb-field">
+              <label class="kb-label" for="calAllDayTimeInput">全天任务提醒时间</label>
+              <input id="calAllDayTimeInput" class="kb-input" type="time" value="09:00" />
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+            <label class="kb-cal-toggle">
+              <input id="calAlertsEnabledInput" type="checkbox" checked />
+              <span>开启提醒</span>
+            </label>
+            <label class="kb-cal-toggle" title="默认关闭，避免隐私备注内容上传到云端">
+              <input id="calIncludeNotesInput" type="checkbox" />
+              <span>同步备注（默认关）</span>
+            </label>
+            <label class="kb-cal-toggle">
+              <input id="calWebNotifyInput" type="checkbox" checked />
+              <span>页面内通知兜底</span>
+            </label>
+            <button id="calNotifyPermBtn" class="kb-chip-btn" type="button">检测通知权限</button>
+          </div>
+          <div id="calNotifyPermHint" style="font-size:11.5px;color:var(--kb-muted);"></div>
+
+          <div class="kb-field" id="calSubSection">
+            <label class="kb-label" for="calSubUrlInput">macOS 订阅链接（令牌即凭证，勿外泄）</label>
+            <div class="kb-cal-sub-row">
+              <input id="calSubUrlInput" class="kb-input" type="text" readonly placeholder="首次同步成功后自动生成 webcal:// 链接" />
+              <button id="calCopySubBtn" class="kb-btn kb-btn-sm" type="button">复制链接</button>
+              <button id="calRotateSubBtn" class="kb-btn kb-btn-sm" type="button">重新生成链接</button>
+            </div>
+          </div>
+
+          <div class="kb-cal-status" id="calSyncStatusRow">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="calSyncStatusText">尚未同步</span>
+              <button id="calSyncNowBtn" class="kb-btn kb-btn-sm" type="button">立即同步</button>
+            </div>
+            <div id="calSyncErrorText" class="is-err" hidden></div>
+          </div>
+
+          <details class="kb-cal-details">
+            <summary>Mac 订阅步骤（展开查看）</summary>
+            <ol>
+              <li>打开 macOS「日历」→ 菜单栏「文件」→「新建日历订阅」。</li>
+              <li>粘贴上方 <code>webcal://…/cal/&lt;token&gt;.ics</code> 链接并点击订阅。</li>
+              <li><strong>位置</strong>选择「<strong>我的 Mac</strong>」（不经 iCloud 同步）。</li>
+              <li><strong>取消勾选「移除提醒」</strong>，否则收不到通知。</li>
+              <li>自动刷新选择「<strong>每 5 分钟</strong>」。</li>
+              <li>打开「系统设置 → 通知 → 日历」，开启「允许通知」、样式选「横幅」、打开「播放提示音」。</li>
+              <li>页面打开期间会同时尝试触发浏览器内通知兜底，可能与系统日历通知同时出现（属预期）。</li>
+            </ol>
+          </details>
+        </section>
+
         <div class="kb-modal-foot">
           <div class="kb-btn-group">
             <button id="settingsCancelBtn" class="kb-btn" type="button">取消</button>
@@ -2076,6 +2292,9 @@
 
       const STORAGE_KEY = 'task_kanban_state_v2';
       const THEME_KEY = 'task_kanban_theme_v1';
+      const CAL_WRITE_KEY_STORAGE = 'task_kanban_cal_write_key';
+      const CAL_META_STORAGE = 'task_kanban_cal_meta_v1';
+      const WEB_NOTIFY_SESSION_KEY = 'task_kanban_notified_v1';
 
       function getLocalTodayYMD() {
         const now = new Date();
@@ -2692,7 +2911,10 @@
           goals: [],
           tasks: [],
           weeklyReviews: {},
-          settings: { autoMissDays: 0 }
+          settings: {
+            autoMissDays: 0,
+            calendarSync: createDefaultCalendarSyncSettings()
+          }
         };
       }
 
@@ -2739,10 +2961,66 @@
       }
 
       const VALID_AUTO_MISS_DAYS = new Set([0, 3, 7, 14]);
+      const VALID_ALERT_MINUTES = new Set([0, 5, 10, 15, 30, 60]);
+      const VALID_CAL_MODES = new Set(['follow', 'on', 'syncNoAlert', 'off']);
+      const CAL_FEED_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+      const CAL_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+      function createDefaultCalendarSyncSettings() {
+        return {
+          enabled: false,
+          workerUrl: '',
+          feedId: '',
+          categoryIds: [],
+          alertsEnabled: true,
+          defaultAlertMinutes: 10,
+          allDayAlertTime: '09:00',
+          includeNotes: false,
+          webNotify: true,
+          lastSyncAt: '',
+          lastSyncError: ''
+        };
+      }
+
+      function normalizeWorkerUrl(rawUrl) {
+        const s = String(rawUrl || '').trim().replace(/\/+$/, '');
+        if (!s) return '';
+        if (/^https:\/\/[^\s]+$/i.test(s) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(s)) {
+          return s;
+        }
+        return '';
+      }
+
+      function normalizeCalendarSyncSettings(raw) {
+        const base = createDefaultCalendarSyncSettings();
+        if (!raw || typeof raw !== 'object') return base;
+        const alertMin = raw.defaultAlertMinutes === undefined || raw.defaultAlertMinutes === null
+          ? 10
+          : Number(raw.defaultAlertMinutes);
+        return {
+          enabled: Boolean(raw.enabled),
+          workerUrl: normalizeWorkerUrl(raw.workerUrl),
+          feedId: typeof raw.feedId === 'string' && CAL_FEED_ID_RE.test(raw.feedId) ? raw.feedId : '',
+          categoryIds: Array.isArray(raw.categoryIds)
+            ? Array.from(new Set(raw.categoryIds.filter(id => typeof id === 'string' && id.trim())))
+            : [],
+          alertsEnabled: raw.alertsEnabled !== undefined ? Boolean(raw.alertsEnabled) : true,
+          defaultAlertMinutes: VALID_ALERT_MINUTES.has(alertMin) ? alertMin : 10,
+          allDayAlertTime: typeof raw.allDayAlertTime === 'string' && CAL_TIME_RE.test(raw.allDayAlertTime)
+            ? raw.allDayAlertTime
+            : '09:00',
+          includeNotes: Boolean(raw.includeNotes),
+          webNotify: raw.webNotify !== undefined ? Boolean(raw.webNotify) : true,
+          lastSyncAt: typeof raw.lastSyncAt === 'string' ? raw.lastSyncAt : '',
+          lastSyncError: typeof raw.lastSyncError === 'string' ? raw.lastSyncError : ''
+        };
+      }
+
       function normalizeSettings(raw) {
         const n = Number(raw && raw.autoMissDays);
         return {
-          autoMissDays: VALID_AUTO_MISS_DAYS.has(n) ? n : 0
+          autoMissDays: VALID_AUTO_MISS_DAYS.has(n) ? n : 0,
+          calendarSync: normalizeCalendarSyncSettings(raw && raw.calendarSync)
         };
       }
 
@@ -2891,17 +3169,503 @@
               onUndo: () => restoreStatusSnapshot(autoClosed)
             });
           }
+          scheduleCalendarSync({ reason: 'midnight', immediate: true });
+          rebuildWebNotificationTimers();
         }
       }
-      window.addEventListener('focus', syncLiveToday);
+      window.addEventListener('focus', () => {
+        syncLiveToday();
+        scheduleCalendarSync({ reason: 'focus', immediate: false });
+      });
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) syncLiveToday();
+        if (!document.hidden) {
+          syncLiveToday();
+          scheduleCalendarSync({ reason: 'visibility', immediate: false });
+        }
+      });
+      window.addEventListener('online', () => {
+        if (calSyncPendingOnline) {
+          calSyncPendingOnline = false;
+          scheduleCalendarSync({ reason: 'online', immediate: true });
+        }
       });
 
       let stateDataVersion = 0;
-      function persistState() {
+      let isSavingCalMetaOnly = false;
+      function persistState({ skipCalendarSync = false } = {}) {
         stateDataVersion += 1;
         safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+        if (!skipCalendarSync && !isSavingCalMetaOnly) {
+          scheduleCalendarSync({ reason: 'persist', immediate: false });
+          rebuildWebNotificationTimers();
+        }
+      }
+
+      // ---------------- Calendar Sync Engine & Web Notification Fallback ----------------
+      function getCalendarSettings() {
+        if (!state.settings) state.settings = normalizeSettings({});
+        if (!state.settings.calendarSync) state.settings.calendarSync = createDefaultCalendarSyncSettings();
+        return state.settings.calendarSync;
+      }
+
+      function getCalWriteKey() {
+        return safeStorageGet(CAL_WRITE_KEY_STORAGE) || '';
+      }
+
+      function setCalWriteKey(val) {
+        const trimmed = String(val || '').trim();
+        try {
+          if (trimmed) window.localStorage.setItem(CAL_WRITE_KEY_STORAGE, trimmed);
+          else window.localStorage.removeItem(CAL_WRITE_KEY_STORAGE);
+        } catch {}
+      }
+
+      function loadCalLocalMeta() {
+        try {
+          const raw = safeStorageGet(CAL_META_STORAGE);
+          if (!raw) return { readToken: '', icsUrl: '', webcalUrl: '', lastCount: 0, lastPayloadHash: '' };
+          const parsed = JSON.parse(raw);
+          return {
+            readToken: typeof parsed.readToken === 'string' ? parsed.readToken : '',
+            icsUrl: typeof parsed.icsUrl === 'string' ? parsed.icsUrl : '',
+            webcalUrl: typeof parsed.webcalUrl === 'string' ? parsed.webcalUrl : '',
+            lastCount: Number.isFinite(Number(parsed.lastCount)) ? Number(parsed.lastCount) : 0,
+            lastPayloadHash: typeof parsed.lastPayloadHash === 'string' ? parsed.lastPayloadHash : ''
+          };
+        } catch {
+          return { readToken: '', icsUrl: '', webcalUrl: '', lastCount: 0, lastPayloadHash: '' };
+        }
+      }
+
+      let calLocalMeta = loadCalLocalMeta();
+      function saveCalLocalMeta(patch) {
+        calLocalMeta = { ...calLocalMeta, ...patch };
+        safeStorageSet(CAL_META_STORAGE, JSON.stringify(calLocalMeta));
+      }
+
+      function generateRandomFeedId() {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function getEffectiveCalendarMode(task, rule = null) {
+        const tm = task && typeof task.calendarMode === 'string' && VALID_CAL_MODES.has(task.calendarMode)
+          ? task.calendarMode
+          : '';
+        if (tm) return tm;
+        const rm = rule && typeof rule.calendarMode === 'string' && VALID_CAL_MODES.has(rule.calendarMode)
+          ? rule.calendarMode
+          : '';
+        if (rm) return rm;
+        return 'follow';
+      }
+
+      function isTaskCalendarSynced(task, rule = null, calSettings = getCalendarSettings()) {
+        if (!calSettings || !calSettings.enabled) return false;
+        if (!task || !task.date || task.status === 'missed') return false;
+        const mode = getEffectiveCalendarMode(task, rule);
+        if (mode === 'off') return false;
+        if (mode === 'on' || mode === 'syncNoAlert') return true;
+        return Array.isArray(calSettings.categoryIds) && calSettings.categoryIds.includes(task.categoryId);
+      }
+
+      function parseHHMMToMinutes(hhmm, fallback = 540) {
+        if (typeof hhmm !== 'string' || !CAL_TIME_RE.test(hhmm)) return fallback;
+        const [h, m] = hhmm.split(':').map(Number);
+        return h * 60 + m;
+      }
+
+      function computeTaskAlarmMinutes(task, rule = null, calSettings = getCalendarSettings()) {
+        if (!calSettings || !calSettings.alertsEnabled) return null;
+        if (!task || task.status === 'done' || task.status === 'missed') return null;
+        const mode = getEffectiveCalendarMode(task, rule);
+        if (mode === 'syncNoAlert' || mode === 'off') return null;
+        if (!task.time) {
+          return parseHHMMToMinutes(calSettings.allDayAlertTime || '09:00', 540);
+        }
+        const taskOv = task.alertMinutes;
+        if (typeof taskOv === 'number' && Number.isInteger(taskOv) && taskOv >= 0 && taskOv <= 1440) {
+          return taskOv;
+        }
+        const ruleOv = rule && rule.alertMinutes;
+        if (typeof ruleOv === 'number' && Number.isInteger(ruleOv) && ruleOv >= 0 && ruleOv <= 1440) {
+          return ruleOv;
+        }
+        return VALID_ALERT_MINUTES.has(Number(calSettings.defaultAlertMinutes))
+          ? Number(calSettings.defaultAlertMinutes)
+          : 10;
+      }
+
+      function addMinutesClampedSameDay(hhmm, deltaMin) {
+        if (typeof hhmm !== 'string' || !CAL_TIME_RE.test(hhmm)) return '23:59';
+        const [h, m] = hhmm.split(':').map(Number);
+        const total = Math.min(23 * 60 + 59, h * 60 + m + deltaMin);
+        const rh = Math.floor(total / 60);
+        const rm = total % 60;
+        return `${String(rh).padStart(2, '0')}:${String(rm).padStart(2, '0')}`;
+      }
+
+      function extractTimeRangeEnd(noteText, startHHMM) {
+        const text = String(noteText || '');
+        const re = /⏱\s*([01]\d|2[0-3]):([0-5]\d)\s*[–—\-~～]\s*([01]\d|2[0-3]):([0-5]\d)/;
+        const m = re.exec(text);
+        if (m) {
+          const s = `${m[1]}:${m[2]}`;
+          const e = `${m[3]}:${m[4]}`;
+          if (s === startHHMM && e >= s) return e;
+        }
+        return addMinutesClampedSameDay(startHHMM, 30);
+      }
+
+      function buildCalendarSyncPayload(targetState = state, anchorToday = DEFAULT_TODAY) {
+        const cal = normalizeCalendarSyncSettings(targetState && targetState.settings && targetState.settings.calendarSync);
+        if (!cal.enabled) {
+          return { v: 1, tz: 'Asia/Shanghai', calName: '任务看板', events: [] };
+        }
+
+        const winStart = addDaysYMD(anchorToday, -7);
+        const winEnd = addDaysYMD(anchorToday, 60);
+        const rules = Array.isArray(targetState && targetState.recurringRules) ? targetState.recurringRules : [];
+        const tasks = Array.isArray(targetState && targetState.tasks) ? targetState.tasks : [];
+        const ruleMap = new Map(rules.map(r => [r.id, r]));
+
+        const materializedRuleKeys = new Set();
+        const candidateItems = [];
+
+        for (const t of tasks) {
+          if (!t || !t.date) continue;
+          if (t.ruleId) {
+            materializedRuleKeys.add(`${t.ruleId}::${t.date}`);
+            if (t.rescheduledFrom) materializedRuleKeys.add(`${t.ruleId}::${t.rescheduledFrom}`);
+            if (t.rolledFrom) materializedRuleKeys.add(`${t.ruleId}::${t.rolledFrom}`);
+          }
+          if (t.date >= winStart && t.date <= winEnd) {
+            candidateItems.push({ task: t, rule: t.ruleId ? (ruleMap.get(t.ruleId) || null) : null });
+          }
+        }
+
+        // Expand active recurring rules across [winStart, winEnd] without mutating state.tasks
+        for (const rule of rules) {
+          if (!rule || !rule.active) continue;
+          for (let offset = -7; offset <= 60; offset++) {
+            const ymd = addDaysYMD(anchorToday, offset);
+            if (!ruleMatchesDate(rule, ymd)) continue;
+            if (materializedRuleKeys.has(`${rule.id}::${ymd}`)) continue;
+            const virtualTask = {
+              id: '',
+              ruleId: rule.id,
+              title: rule.title,
+              note: rule.note || '',
+              categoryId: rule.categoryId,
+              date: ymd,
+              time: rule.time || '',
+              status: 'todo',
+              calendarMode: rule.calendarMode,
+              alertMinutes: rule.alertMinutes
+            };
+            candidateItems.push({ task: virtualTask, rule });
+          }
+        }
+
+        const events = [];
+        const seenUids = new Set();
+        for (const { task, rule } of candidateItems) {
+          if (!isTaskCalendarSynced(task, rule, cal)) continue;
+          const uidDate = task.rescheduledFrom || task.rolledFrom || task.date;
+          const uid = task.ruleId
+            ? `${task.ruleId}_${uidDate}@task-kanban`
+            : `${task.id}@task-kanban`;
+          if (seenUids.has(uid)) continue;
+          seenUids.add(uid);
+
+          const rawNote = String(task.note || (rule && rule.note) || '');
+          const isAllDay = !task.time || !CAL_TIME_RE.test(task.time);
+          const start = isAllDay ? null : task.time;
+          const end = isAllDay ? null : extractTimeRangeEnd(rawNote, start);
+          const baseTitle = String(task.title || '').trim();
+          const title = (task.status === 'done' ? `✓ ${baseTitle}` : baseTitle).slice(0, 200);
+          const alarmMin = computeTaskAlarmMinutes(task, rule, cal);
+
+          const ev = { uid, title, date: task.date, start, end, alarmMin };
+          if (cal.includeNotes && rawNote.trim()) {
+            ev.note = rawNote.trim().slice(0, 2000);
+          }
+          events.push(ev);
+        }
+
+        events.sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          const ta = a.start || '00:00';
+          const tb = b.start || '00:00';
+          if (ta !== tb) return ta.localeCompare(tb);
+          return a.uid.localeCompare(b.uid);
+        });
+
+        return { v: 1, tz: 'Asia/Shanghai', calName: '任务看板', events };
+      }
+
+      function computePayloadHash(payload) {
+        const str = JSON.stringify(payload);
+        let h1 = 0xdeadbeef ^ str.length;
+        let h2 = 0x41c6ce57 ^ str.length;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+      }
+
+      const CAL_RETRY_DELAYS = [30000, 120000, 600000];
+      let calSyncDebounceTimer = null;
+      let calSyncRetryTimer = null;
+      let calSyncRetryCount = 0;
+      let calSyncInFlight = false;
+      let calSyncPendingOnline = false;
+
+      function cancelCalSyncTimers() {
+        clearTimeout(calSyncDebounceTimer);
+        clearTimeout(calSyncRetryTimer);
+        calSyncDebounceTimer = null;
+        calSyncRetryTimer = null;
+      }
+
+      function updateCalMetaState({ lastSyncAt, lastSyncError }) {
+        const cal = getCalendarSettings();
+        let changed = false;
+        if (lastSyncAt !== undefined && cal.lastSyncAt !== lastSyncAt) {
+          cal.lastSyncAt = lastSyncAt;
+          changed = true;
+        }
+        if (lastSyncError !== undefined && cal.lastSyncError !== lastSyncError) {
+          cal.lastSyncError = lastSyncError;
+          changed = true;
+        }
+        if (changed) {
+          isSavingCalMetaOnly = true;
+          try {
+            persistState({ skipCalendarSync: true });
+          } finally {
+            isSavingCalMetaOnly = false;
+          }
+        }
+        refreshCalStatusUI();
+      }
+
+      function scheduleCalendarSync({ reason = 'auto', immediate = false, force = false } = {}) {
+        const cal = getCalendarSettings();
+        if (!cal.enabled) {
+          cancelCalSyncTimers();
+          return;
+        }
+        if (!cal.workerUrl || !cal.feedId || !getCalWriteKey()) {
+          if (force) {
+            updateCalMetaState({ lastSyncError: '请先填写 Worker 地址与写入密钥' });
+          }
+          return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          calSyncPendingOnline = true;
+          updateCalMetaState({ lastSyncError: '当前离线，联网后将自动同步' });
+          return;
+        }
+
+        if (!force) {
+          const previewPayload = buildCalendarSyncPayload(state, DEFAULT_TODAY);
+          const nextHash = computePayloadHash(previewPayload);
+          if (nextHash === calLocalMeta.lastPayloadHash && calLocalMeta.readToken) {
+            return;
+          }
+        }
+
+        clearTimeout(calSyncDebounceTimer);
+        calSyncDebounceTimer = setTimeout(() => {
+          void performCalendarUpload({ force, reason });
+        }, immediate ? 0 : 3000);
+      }
+
+      async function performCalendarUpload({ force = false, clearOnly = false } = {}) {
+        const cal = getCalendarSettings();
+        if (!cal.workerUrl || !cal.feedId) {
+          updateCalMetaState({ lastSyncError: 'Worker 地址或 feedId 无效' });
+          return { ok: false };
+        }
+        const writeKey = getCalWriteKey();
+        if (!writeKey) {
+          updateCalMetaState({ lastSyncError: '未设置写入密钥' });
+          return { ok: false };
+        }
+        if (calSyncInFlight) return { ok: false, busy: true };
+
+        const payload = clearOnly
+          ? { v: 1, tz: 'Asia/Shanghai', calName: '任务看板', events: [] }
+          : buildCalendarSyncPayload(state, DEFAULT_TODAY);
+        const hash = computePayloadHash(payload);
+        if (!force && !clearOnly && hash === calLocalMeta.lastPayloadHash && calLocalMeta.readToken) {
+          return { ok: true, skipped: true };
+        }
+
+        calSyncInFlight = true;
+        refreshCalStatusUI();
+        try {
+          const res = await fetch(`${cal.workerUrl}/api/feed/${encodeURIComponent(cal.feedId)}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${writeKey}`
+            },
+            body: JSON.stringify({ ...payload, updatedAt: new Date().toISOString() })
+          });
+          let data = {};
+          try { data = await res.json(); } catch {}
+          if (!res.ok || !data.ok) {
+            const errMsg = res.status === 401 || res.status === 403
+              ? `写入密钥错误 (${res.status})`
+              : (data.error ? `同步失败 (${res.status}): ${data.error}` : `同步失败 (${res.status})`);
+            updateCalMetaState({ lastSyncError: errMsg });
+            // No retry storm on auth or validation errors
+            if (res.status === 400 || res.status === 401 || res.status === 403) {
+              clearTimeout(calSyncRetryTimer);
+              calSyncRetryCount = 0;
+            } else if (calSyncRetryCount < CAL_RETRY_DELAYS.length && !clearOnly) {
+              const delay = CAL_RETRY_DELAYS[calSyncRetryCount++];
+              clearTimeout(calSyncRetryTimer);
+              calSyncRetryTimer = setTimeout(() => void performCalendarUpload({ force: false }), delay);
+            }
+            return { ok: false, status: res.status, error: errMsg };
+          }
+
+          calSyncRetryCount = 0;
+          clearTimeout(calSyncRetryTimer);
+          saveCalLocalMeta({
+            readToken: data.readToken || calLocalMeta.readToken,
+            icsUrl: data.icsUrl || calLocalMeta.icsUrl,
+            webcalUrl: data.webcalUrl || calLocalMeta.webcalUrl,
+            lastCount: typeof data.count === 'number' ? data.count : payload.events.length,
+            lastPayloadHash: hash
+          });
+          updateCalMetaState({ lastSyncAt: data.updatedAt || new Date().toISOString(), lastSyncError: '' });
+          return { ok: true, data };
+        } catch (err) {
+          const msg = err && err.message ? `网络错误：${err.message}` : '网络错误，稍后重试';
+          updateCalMetaState({ lastSyncError: msg });
+          if (calSyncRetryCount < CAL_RETRY_DELAYS.length && !clearOnly) {
+            const delay = CAL_RETRY_DELAYS[calSyncRetryCount++];
+            clearTimeout(calSyncRetryTimer);
+            calSyncRetryTimer = setTimeout(() => void performCalendarUpload({ force: false }), delay);
+          }
+          return { ok: false, error: msg };
+        } finally {
+          calSyncInFlight = false;
+          refreshCalStatusUI();
+        }
+      }
+
+      async function rotateCalendarSubscription() {
+        const cal = getCalendarSettings();
+        const writeKey = getCalWriteKey();
+        if (!cal.workerUrl || !cal.feedId || !writeKey) {
+          showToast('请先配置 Worker 地址与写入密钥');
+          return;
+        }
+        try {
+          const res = await fetch(`${cal.workerUrl}/api/feed/${encodeURIComponent(cal.feedId)}/rotate`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${writeKey}` }
+          });
+          let data = {};
+          try { data = await res.json(); } catch {}
+          if (!res.ok || !data.ok) {
+            const errMsg = res.status === 401 ? '写入密钥错误 (401)' : (data.error || `轮换失败 (${res.status})`);
+            updateCalMetaState({ lastSyncError: errMsg });
+            showToast(errMsg);
+            return;
+          }
+          saveCalLocalMeta({
+            readToken: data.readToken || '',
+            icsUrl: data.icsUrl || '',
+            webcalUrl: data.webcalUrl || '',
+            lastCount: typeof data.count === 'number' ? data.count : calLocalMeta.lastCount
+          });
+          updateCalMetaState({ lastSyncAt: data.updatedAt || new Date().toISOString(), lastSyncError: '' });
+          refreshCalSettingsUI();
+          showToast('订阅链接已重新生成，请在 macOS 日历中重新订阅新链接');
+        } catch {
+          showToast('轮换失败：网络错误');
+        }
+      }
+
+      // Web Notification fallback timers (today's synced alerting tasks only)
+      let webNotifyTimers = [];
+      function clearWebNotificationTimers() {
+        for (const id of webNotifyTimers) clearTimeout(id);
+        webNotifyTimers = [];
+      }
+
+      function getNotifiedSet() {
+        try {
+          const raw = window.sessionStorage.getItem(WEB_NOTIFY_SESSION_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return new Set(Array.isArray(arr) ? arr : []);
+        } catch {
+          return new Set();
+        }
+      }
+
+      function markNotified(key) {
+        try {
+          const set = getNotifiedSet();
+          set.add(key);
+          window.sessionStorage.setItem(WEB_NOTIFY_SESSION_KEY, JSON.stringify(Array.from(set).slice(-200)));
+        } catch {}
+      }
+
+      function rebuildWebNotificationTimers() {
+        clearWebNotificationTimers();
+        const cal = getCalendarSettings();
+        if (!cal.enabled || !cal.alertsEnabled || !cal.webNotify) return;
+        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+
+        const nowMs = Date.now();
+        const todayPayload = buildCalendarSyncPayload(state, DEFAULT_TODAY);
+        const notified = getNotifiedSet();
+
+        for (const ev of todayPayload.events) {
+          if (ev.date !== DEFAULT_TODAY) continue;
+          if (ev.alarmMin === null || ev.alarmMin === undefined) continue;
+          if (typeof ev.title === 'string' && ev.title.startsWith('✓ ')) continue;
+
+          const { y, m, d } = parseYMD(ev.date);
+          let triggerMs;
+          if (ev.start === null) {
+            const h = Math.floor(ev.alarmMin / 60);
+            const min = ev.alarmMin % 60;
+            triggerMs = new Date(y, m - 1, d, h, min, 0, 0).getTime();
+          } else {
+            const [h, min] = ev.start.split(':').map(Number);
+            triggerMs = new Date(y, m - 1, d, h, min, 0, 0).getTime() - ev.alarmMin * 60000;
+          }
+
+          const delay = triggerMs - nowMs;
+          if (delay < 0 || delay > 24 * 60 * 60 * 1000) continue;
+          const dedupeKey = `${ev.uid}::${triggerMs}`;
+          if (notified.has(dedupeKey)) continue;
+
+          const timerId = setTimeout(() => {
+            if (getNotifiedSet().has(dedupeKey)) return;
+            markNotified(dedupeKey);
+            try {
+              const bodyText = ev.start ? `${ev.start} 开始` : '全天任务提醒';
+              new Notification(ev.title, { body: bodyText, tag: ev.uid });
+            } catch {}
+          }, delay);
+          webNotifyTimers.push(timerId);
+        }
       }
 
       function generateId(prefix) {
@@ -4334,6 +5098,9 @@
           : '';
         const noteText = String(task.note || (rule && rule.note) || '').trim();
         const ruleEndSuffix = rule && rule.endDate ? ` · 至 ${formatMonthDayDot(rule.endDate)} 止` : '';
+        const calSettings = getCalendarSettings();
+        const calSynced = isTaskCalendarSynced(task, rule, calSettings);
+        const calAlarm = calSynced ? computeTaskAlarmMinutes(task, rule, calSettings) : null;
 
         popoverEl.innerHTML = `
           <div class="kb-popover-title">${esc(task.title)}</div>
@@ -4343,6 +5110,7 @@
             <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-text-secondary);border:1px solid var(--kb-border);">${esc(task.date || '灵感池')}${task.time ? ` ${esc(task.time)}` : ''}</span>
             <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-muted);border:1px solid var(--kb-border);">${esc(statusLabel)}</span>
             ${isMissed && missedDateText ? `<span class="kb-badge kb-badge-missed">⊘ 关闭于 ${esc(missedDateText)}</span>` : ''}
+            ${calSynced ? `<span class="kb-badge" style="background:var(--kb-blue-soft);color:var(--kb-blue);">${calAlarm !== null ? '🔔 日历提醒' : '📅 已同步日历'}</span>` : ''}
             ${task.pinned ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
             ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${esc(FREQ_LABELS[rule.frequency] || '周期')}${esc(ruleEndSuffix)}</span>` : ''}
             ${isOverdue ? `<span class="kb-badge kb-badge-overdue">🔴 逾期未完成</span>` : ''}
@@ -4955,6 +5723,12 @@
               const missedTitle = isMissed && t.missedAt
                 ? `关闭于 ${formatMonthDayDot(formatLocalYMD(new Date(t.missedAt)))}`
                 : '未完成（已关闭）';
+              const calSettings = getCalendarSettings();
+              const calSynced = isTaskCalendarSynced(t, rule, calSettings);
+              const calAlarm = calSynced ? computeTaskAlarmMinutes(t, rule, calSettings) : null;
+              const calMiniTitle = calAlarm !== null
+                ? (t.time ? `已同步日历 · 提前 ${calAlarm} 分钟提醒` : `已同步日历 · 当天 ${calSettings.allDayAlertTime} 提醒`)
+                : '已同步至日历（无提醒）';
               const leftControlHtml = isMissed
                 ? `<button
                     class="kb-checkbox is-missed-btn"
@@ -4992,6 +5766,7 @@
                     <div class="kb-today-task-meta">
                       ${t.time ? `<span class="kb-time-text" style="color:${cat.color};">${esc(t.time)}</span>` : `<span class="kb-time-text" style="color:var(--kb-faint);">全天</span>`}
                       <span style="color:${cat.color};font-weight:500;">· ${esc(cat.name)}</span>
+                      ${calSynced ? `<span class="kb-cal-mini" title="${esc(calMiniTitle)}">${calAlarm !== null ? '🔔' : '📅'}</span>` : ''}
                       ${goal ? `<span class="kb-goal-chip" title="所属核心任务：${esc(goal.title)}">🎯 ${esc(goal.title)}</span>` : ''}
                     </div>
                   </div>
@@ -5105,6 +5880,12 @@
         const checkStyle = isDone
           ? `background:${cat.color};border-color:${cat.color};`
           : `border-color:${cat.color}88;`;
+        const calSettings = getCalendarSettings();
+        const calSynced = isTaskCalendarSynced(t, rule, calSettings);
+        const calAlarm = calSynced ? computeTaskAlarmMinutes(t, rule, calSettings) : null;
+        const calMiniTitle = calAlarm !== null
+          ? (t.time ? `已同步日历 · 提前 ${calAlarm} 分钟提醒` : `已同步日历 · 当天 ${calSettings.allDayAlertTime} 提醒`)
+          : '已同步至日历（无提醒）';
         const leftControlHtml = isMissed
           ? `<button
               class="kb-mini-checkbox is-missed-btn"
@@ -5144,6 +5925,7 @@
               <span class="kb-board-indicators">
                 ${isDoing ? `<span class="kb-doing-dot" title="进行中"></span>` : ''}
                 ${hasNote ? `<span class="kb-note-mini" title="含备注详情">${iconNote(11)}</span>` : ''}
+                ${calSynced ? `<span class="kb-cal-mini" title="${esc(calMiniTitle)}">${calAlarm !== null ? '🔔' : '📅'}</span>` : ''}
                 ${t.ruleId ? `<span class="kb-repeat-mini" title="周期打卡任务">🔁</span>` : ''}
                 ${t.pinned && !isMissed ? `<span class="kb-star-mini" title="当日重点任务（置顶）">★</span>` : ''}
               </span>
@@ -5732,6 +6514,30 @@
           ? (isEdit ? '当日状态' : '首日状态')
           : '当前状态';
 
+        // Calendar reminder group (D6)
+        const calGroupEl = document.getElementById('taskCalendarGroup');
+        if (calGroupEl) {
+          const calSettings = getCalendarSettings();
+          const showCal = Boolean(calSettings.enabled && !isBacklog);
+          calGroupEl.hidden = !showCal;
+          if (showCal) {
+            const catId = document.getElementById('taskCategorySelect').value;
+            const cat = getCategory(catId);
+            const modeVal = document.getElementById('taskCalendarModeSelect').value || 'follow';
+            const catSynced = Array.isArray(calSettings.categoryIds) && calSettings.categoryIds.includes(catId);
+            const followHint = document.getElementById('taskCalendarFollowHint');
+            if (followHint) {
+              followHint.textContent = modeVal === 'follow'
+                ? `跟随：${cat.name} · ${catSynced ? '已同步' : '未同步'}`
+                : '';
+            }
+            const willSync = modeVal === 'on' || modeVal === 'syncNoAlert' || (modeVal === 'follow' && catSynced);
+            const willAlert = Boolean(calSettings.alertsEnabled && willSync && modeVal !== 'syncNoAlert' && Boolean(timeVal));
+            const alertWrap = document.getElementById('taskAlertMinutesWrap');
+            if (alertWrap) alertWrap.style.visibility = willAlert ? 'visible' : 'hidden';
+          }
+        }
+
         const allDayBtn = document.getElementById('taskAllDayBtn');
         if (timeVal || timeBad) {
           allDayBtn.textContent = timeBad ? '清空残留时间' : '清空为全天';
@@ -5940,6 +6746,20 @@
         document.getElementById('taskStageSelect').value = task && task.stage ? task.stage : 'idea';
         document.getElementById('taskPinnedInput').checked = initPinned;
         document.getElementById('taskRecurrenceSelect').value = initFreq;
+        const calModeEl = document.getElementById('taskCalendarModeSelect');
+        const calAlertEl = document.getElementById('taskAlertMinutesSelect');
+        if (calModeEl) {
+          const effMode = task
+            ? (task.calendarMode || (rule && rule.calendarMode) || 'follow')
+            : 'follow';
+          calModeEl.value = VALID_CAL_MODES.has(effMode) ? effMode : 'follow';
+        }
+        if (calAlertEl) {
+          const effMin = task
+            ? (task.alertMinutes !== undefined ? task.alertMinutes : (rule ? rule.alertMinutes : undefined))
+            : undefined;
+          calAlertEl.value = typeof effMin === 'number' && Number.isInteger(effMin) ? String(effMin) : '';
+        }
 
         const defaultCustom = initDate
           ? Array.from(new Set([1, 2, 3, 4, 5, getISOWeekInfo(initDate).weekday])).sort((a, b) => a - b)
@@ -6212,11 +7032,102 @@
           : `当前没有逾期超过 ${days} 天的待办任务。`;
       }
 
+      function refreshCalStatusUI() {
+        const statusEl = document.getElementById('calSyncStatusText');
+        const errEl = document.getElementById('calSyncErrorText');
+        const subEl = document.getElementById('calSubUrlInput');
+        const btnEl = document.getElementById('calSyncNowBtn');
+        if (!statusEl || !errEl) return;
+
+        const cal = getCalendarSettings();
+        if (btnEl) btnEl.disabled = calSyncInFlight;
+        if (subEl) subEl.value = calLocalMeta.webcalUrl || calLocalMeta.icsUrl || '';
+
+        if (calSyncInFlight) {
+          statusEl.textContent = '正在同步…';
+        } else if (cal.lastSyncAt) {
+          const dt = new Date(cal.lastSyncAt);
+          const timeText = Number.isNaN(dt.getTime()) ? cal.lastSyncAt : dt.toLocaleString('zh-CN');
+          statusEl.textContent = `上次同步：${timeText} · 已同步 ${calLocalMeta.lastCount || 0} 条事件`;
+        } else {
+          statusEl.textContent = cal.enabled ? '尚未同步（保存后自动上传）' : '同步已关闭';
+        }
+
+        if (cal.lastSyncError) {
+          errEl.textContent = cal.lastSyncError;
+          errEl.hidden = false;
+        } else {
+          errEl.textContent = '';
+          errEl.hidden = true;
+        }
+      }
+
+      function refreshCalNotifyPermUI() {
+        const btn = document.getElementById('calNotifyPermBtn');
+        const hint = document.getElementById('calNotifyPermHint');
+        if (!btn || !hint) return;
+        if (typeof Notification === 'undefined') {
+          btn.textContent = '浏览器不支持通知';
+          btn.disabled = true;
+          hint.textContent = '当前环境不支持 Web Notification，请依赖 macOS 日历通知。';
+          return;
+        }
+        const perm = Notification.permission;
+        if (perm === 'granted') {
+          btn.textContent = '通知权限：已允许 ✓';
+          hint.textContent = '页面打开期间，今日会提醒的任务将额外弹出浏览器通知兜底。';
+        } else if (perm === 'denied') {
+          btn.textContent = '通知权限：已拒绝';
+          hint.textContent = '请在浏览器或系统设置中允许通知后刷新页面。';
+        } else {
+          btn.textContent = '请求通知权限';
+          hint.textContent = '尚未授权页面内通知（仅影响浏览器兜底提醒，不影响 macOS 日历订阅）。';
+        }
+      }
+
+      function refreshCalSettingsUI() {
+        const cal = getCalendarSettings();
+        const hasKey = Boolean(getCalWriteKey());
+        const keyStatus = document.getElementById('calWriteKeyStatus');
+        if (keyStatus) keyStatus.textContent = hasKey ? '已保存 ●●●●' : '未设置';
+        refreshCalNotifyPermUI();
+        refreshCalStatusUI();
+      }
+
+      function renderCalCategoryChecks(selectedIds) {
+        const box = document.getElementById('calCategoryChecks');
+        if (!box) return;
+        const selectedSet = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+        box.innerHTML = state.categories.map(cat => {
+          const checked = selectedSet.has(cat.id);
+          return `
+            <label class="kb-cal-cat-chip ${checked ? 'checked' : ''}">
+              <input type="checkbox" value="${esc(cat.id)}" ${checked ? 'checked' : ''} />
+              <span class="kb-filter-dot" style="background:${esc(cat.color)};"></span>
+              <span>${esc(cat.name)}</span>
+            </label>
+          `;
+        }).join('');
+      }
+
       function openSettingsModal() {
         hideHoverPopover();
         const days = (state.settings && state.settings.autoMissDays) || 0;
         document.getElementById('autoMissDaysSelect').value = String(days);
         updateAutoMissPreviewHint();
+
+        const cal = getCalendarSettings();
+        document.getElementById('calSyncEnabledInput').checked = Boolean(cal.enabled);
+        document.getElementById('calWorkerUrlInput').value = cal.workerUrl || '';
+        document.getElementById('calWriteKeyInput').value = '';
+        renderCalCategoryChecks(cal.categoryIds);
+        document.getElementById('calDefaultAlertSelect').value = String(cal.defaultAlertMinutes ?? 10);
+        document.getElementById('calAllDayTimeInput').value = cal.allDayAlertTime || '09:00';
+        document.getElementById('calAlertsEnabledInput').checked = Boolean(cal.alertsEnabled);
+        document.getElementById('calIncludeNotesInput').checked = Boolean(cal.includeNotes);
+        document.getElementById('calWebNotifyInput').checked = Boolean(cal.webNotify);
+        refreshCalSettingsUI();
+
         document.getElementById('settingsModalBackdrop').hidden = false;
       }
 
@@ -6236,14 +7147,131 @@
       document.getElementById('settingsModalClose').addEventListener('click', closeAllModals);
       document.getElementById('settingsCancelBtn').addEventListener('click', closeAllModals);
       document.getElementById('autoMissDaysSelect').addEventListener('change', updateAutoMissPreviewHint);
+      document.getElementById('calCategoryChecks').addEventListener('change', e => {
+        const label = e.target.closest('.kb-cal-cat-chip');
+        if (label) label.classList.toggle('checked', e.target.checked);
+      });
+      document.getElementById('calClearKeyBtn').addEventListener('click', () => {
+        setCalWriteKey('');
+        document.getElementById('calWriteKeyInput').value = '';
+        refreshCalSettingsUI();
+        showToast('已清除本地保存的写入密钥');
+      });
+      document.getElementById('calNotifyPermBtn').addEventListener('click', async () => {
+        if (typeof Notification === 'undefined') return;
+        try {
+          await Notification.requestPermission();
+        } catch {}
+        refreshCalNotifyPermUI();
+        rebuildWebNotificationTimers();
+      });
+      document.getElementById('calCopySubBtn').addEventListener('click', async () => {
+        const val = document.getElementById('calSubUrlInput').value.trim();
+        if (!val) {
+          showToast('尚无订阅链接，请先保存并完成一次同步');
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(val);
+            showToast('订阅链接已复制');
+            return;
+          }
+        } catch {}
+        document.getElementById('calSubUrlInput').select();
+        showToast('请手动复制选中的订阅链接');
+      });
+      document.getElementById('calRotateSubBtn').addEventListener('click', () => {
+        openConfirmModal(
+          '重新生成订阅链接',
+          '生成新链接后，旧的订阅链接会立即失效（404），需要在 macOS「日历」中重新订阅新链接。确定继续吗？',
+          '确认重新生成',
+          () => { void rotateCalendarSubscription(); }
+        );
+      });
+      document.getElementById('calSyncNowBtn').addEventListener('click', () => {
+        const prev = getCalendarSettings();
+        const rawUrl = document.getElementById('calWorkerUrlInput').value.trim();
+        const normalizedUrl = normalizeWorkerUrl(rawUrl);
+        if (rawUrl && !normalizedUrl) {
+          showToast('Worker 地址必须以 https:// 开头');
+          return;
+        }
+        const enteredKey = document.getElementById('calWriteKeyInput').value.trim();
+        if (enteredKey) {
+          setCalWriteKey(enteredKey);
+          document.getElementById('calWriteKeyInput').value = '';
+        }
+        const selectedCats = Array.from(document.querySelectorAll('#calCategoryChecks input:checked')).map(i => i.value);
+        state.settings.calendarSync = normalizeCalendarSyncSettings({
+          ...prev,
+          enabled: document.getElementById('calSyncEnabledInput').checked,
+          workerUrl: normalizedUrl,
+          feedId: prev.feedId || generateRandomFeedId(),
+          categoryIds: selectedCats,
+          alertsEnabled: document.getElementById('calAlertsEnabledInput').checked,
+          defaultAlertMinutes: Number(document.getElementById('calDefaultAlertSelect').value),
+          allDayAlertTime: document.getElementById('calAllDayTimeInput').value || '09:00',
+          includeNotes: document.getElementById('calIncludeNotesInput').checked,
+          webNotify: document.getElementById('calWebNotifyInput').checked
+        });
+        persistState({ skipCalendarSync: true });
+        refreshCalSettingsUI();
+        void performCalendarUpload({ force: true }).then(res => {
+          if (res && res.ok) showToast('日历同步成功');
+          else if (res && res.error) showToast(res.error);
+        });
+      });
+
       document.getElementById('settingsForm').addEventListener('submit', e => {
         e.preventDefault();
         const days = Number(document.getElementById('autoMissDaysSelect').value) || 0;
-        state.settings = normalizeSettings({ autoMissDays: days });
+        const prevCal = getCalendarSettings();
+        const wasEnabled = Boolean(prevCal.enabled);
+        const nextEnabled = document.getElementById('calSyncEnabledInput').checked;
+        const rawWorkerUrl = document.getElementById('calWorkerUrlInput').value.trim();
+        const normalizedUrl = normalizeWorkerUrl(rawWorkerUrl);
+        if (rawWorkerUrl && !normalizedUrl) {
+          showToast('Worker 地址必须以 https:// 开头');
+          document.getElementById('calWorkerUrlInput').focus();
+          return;
+        }
+        const enteredKey = document.getElementById('calWriteKeyInput').value.trim();
+        if (enteredKey) {
+          setCalWriteKey(enteredKey);
+        }
+        const selectedCats = Array.from(document.querySelectorAll('#calCategoryChecks input:checked')).map(i => i.value);
+        const nextFeedId = (nextEnabled && !prevCal.feedId) ? generateRandomFeedId() : prevCal.feedId;
+
+        state.settings = normalizeSettings({
+          autoMissDays: days,
+          calendarSync: {
+            ...prevCal,
+            enabled: nextEnabled,
+            workerUrl: normalizedUrl,
+            feedId: nextFeedId,
+            categoryIds: selectedCats,
+            alertsEnabled: document.getElementById('calAlertsEnabledInput').checked,
+            defaultAlertMinutes: Number(document.getElementById('calDefaultAlertSelect').value),
+            allDayAlertTime: document.getElementById('calAllDayTimeInput').value || '09:00',
+            includeNotes: document.getElementById('calIncludeNotesInput').checked,
+            webNotify: document.getElementById('calWebNotifyInput').checked
+          }
+        });
         const closed = applyAutoMissPolicy(DEFAULT_TODAY);
-        persistState();
+        persistState({ skipCalendarSync: true });
+        rebuildWebNotificationTimers();
         closeAllModals();
         render();
+
+        if (wasEnabled && !nextEnabled && normalizedUrl && prevCal.feedId && getCalWriteKey()) {
+          // Clear remote calendar feed while preserving settings
+          saveCalLocalMeta({ lastPayloadHash: '' });
+          void performCalendarUpload({ force: true, clearOnly: true });
+        } else if (nextEnabled) {
+          scheduleCalendarSync({ reason: 'settings', immediate: true, force: true });
+        }
+
         if (closed.length) {
           showToast(`设置已保存，已将 ${closed.length} 项逾期超过 ${days} 天的任务标记为未完成`, {
             undoLabel: '撤销',
@@ -6251,7 +7279,7 @@
             onUndo: () => restoreStatusSnapshot(closed)
           });
         } else {
-          showToast(days ? `设置已保存：逾期超过 ${days} 天自动标记未完成` : '设置已保存：已关闭自动标记未完成');
+          showToast('设置已保存');
         }
       });
 
@@ -6908,6 +7936,10 @@
         syncTaskModalUI();
       });
 
+      document.getElementById('taskCalendarModeSelect').addEventListener('change', () => {
+        syncTaskModalUI();
+      });
+
       document.getElementById('taskRecurrenceSelect').addEventListener('change', e => {
         const freq = e.target.value;
         modalManualOverrides.frequency = true;
@@ -7065,6 +8097,12 @@
         const frequency = date ? document.getElementById('taskRecurrenceSelect').value : 'none';
         const endDate = (date && frequency !== 'none') ? taskEndDateInputEl.value.trim() : '';
         const customWeekdays = getCheckedCustomWeekdays();
+        const calModeRaw = date ? (document.getElementById('taskCalendarModeSelect')?.value || 'follow') : 'follow';
+        const calendarMode = VALID_CAL_MODES.has(calModeRaw) ? calModeRaw : 'follow';
+        const calAlertRaw = date ? (document.getElementById('taskAlertMinutesSelect')?.value || '') : '';
+        const alertMinutes = (calAlertRaw !== '' && VALID_ALERT_MINUTES.has(Number(calAlertRaw)))
+          ? Number(calAlertRaw)
+          : undefined;
 
         if (date && frequency !== 'none') {
           if (frequency === 'custom' && customWeekdays.length === 0) {
@@ -7116,6 +8154,15 @@
             task.time = time;
             task.status = effectiveStatus;
             task.pinned = effectiveStatus === 'missed' ? false : pinned;
+            if (getCalendarSettings().enabled && date) {
+              if (calendarMode !== 'follow') task.calendarMode = calendarMode;
+              else delete task.calendarMode;
+              if (alertMinutes !== undefined) task.alertMinutes = alertMinutes;
+              else delete task.alertMinutes;
+            } else if (!date) {
+              delete task.calendarMode;
+              delete task.alertMinutes;
+            }
             if (date !== originalDate) {
               delete task.rolledFrom;
               delete task.rescheduledFrom;
@@ -7228,7 +8275,9 @@
                   startDate: date,
                   endDate,
                   active: true,
-                  skipDates: []
+                  skipDates: [],
+                  ...(calendarMode !== 'follow' ? { calendarMode } : {}),
+                  ...(alertMinutes !== undefined ? { alertMinutes } : {})
                 };
                 state.recurringRules.push(newRule);
                 task.ruleId = newRule.id;
@@ -7278,7 +8327,9 @@
               startDate: date,
               endDate,
               active: true,
-              skipDates: []
+              skipDates: [],
+              ...(calendarMode !== 'follow' ? { calendarMode } : {}),
+              ...(alertMinutes !== undefined ? { alertMinutes } : {})
             };
             state.recurringRules.push(newRule);
             const datesToMaterialize = Array.from(new Set([
@@ -7322,6 +8373,8 @@
               status,
               ...(stage ? { stage } : {}),
               pinned: status === 'missed' ? false : pinned,
+              ...(date && calendarMode !== 'follow' ? { calendarMode } : {}),
+              ...(date && alertMinutes !== undefined ? { alertMinutes } : {}),
               ...(status === 'done' ? { doneAt: new Date().toISOString() } : {}),
               ...(status === 'missed' ? { missedAt: new Date().toISOString() } : {}),
               order: maxOrder + 1
@@ -7620,6 +8673,8 @@
       // Initial auto-miss check (once on load) & render
       const startupAutoClosed = applyAutoMissPolicy(DEFAULT_TODAY);
       render();
+      rebuildWebNotificationTimers();
+      scheduleCalendarSync({ reason: 'startup', immediate: false });
       if (startupAutoClosed.length) {
         showToast(`已自动将 ${startupAutoClosed.length} 项长期逾期任务标记为未完成`, {
           undoLabel: '撤销',
