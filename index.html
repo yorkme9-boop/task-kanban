@@ -584,6 +584,13 @@
       opacity: 0.84;
     }
 
+    .kb-today-task.is-missed {
+      background: var(--kb-surface);
+      opacity: 0.72;
+      border-left-color: var(--kb-border-strong) !important;
+      border-style: dashed;
+    }
+
     .kb-checkbox {
       width: 19px;
       height: 19px;
@@ -600,6 +607,15 @@
     }
     .kb-checkbox:hover { border-color: var(--kb-blue); }
     .kb-checkbox.checked { color: #FFFFFF; }
+    .kb-checkbox.is-missed-btn {
+      border: none;
+      background: transparent;
+      color: var(--kb-muted);
+      font-size: 16px;
+      line-height: 1;
+      font-weight: 700;
+    }
+    .kb-checkbox.is-missed-btn:hover { color: var(--kb-blue); background: var(--kb-blue-soft); border-radius: 50%; }
 
     .kb-today-task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
     .kb-today-task-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
@@ -607,6 +623,13 @@
 
     .kb-today-task.is-done .kb-today-task-title {
       text-decoration: line-through;
+      color: var(--kb-muted);
+      font-weight: 500;
+    }
+
+    .kb-today-task.is-missed .kb-today-task-title {
+      text-decoration: line-through;
+      text-decoration-style: dashed;
       color: var(--kb-muted);
       font-weight: 500;
     }
@@ -622,7 +645,8 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
-    .kb-today-task.is-done .kb-today-task-note { color: var(--kb-faint); }
+    .kb-today-task.is-done .kb-today-task-note,
+    .kb-today-task.is-missed .kb-today-task-note { color: var(--kb-faint); }
 
     .kb-today-task-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12px; }
     .kb-time-text { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -642,6 +666,7 @@
     .kb-badge-doing { background: rgba(245, 158, 11, 0.14); color: #D97706; border: 1px solid rgba(245, 158, 11, 0.3); }
     .kb-badge-overdue { background: var(--kb-red-soft); color: var(--kb-red); border: 1px solid rgba(239, 68, 68, 0.3); }
     .kb-badge-rolled { background: var(--kb-surface); color: var(--kb-muted); border: 1px solid var(--kb-border); }
+    .kb-badge-missed { background: var(--kb-surface); color: var(--kb-muted); border: 1px dashed var(--kb-border-strong); }
 
     .kb-goal-chip {
       font-size: 11px;
@@ -989,6 +1014,12 @@
     }
     .kb-board-card.dragging { opacity: 0.42; transform: scale(0.97); }
     .kb-board-card.is-done { opacity: 0.74; background: var(--kb-surface); }
+    .kb-board-card.is-missed {
+      opacity: 0.64;
+      background: var(--kb-surface);
+      border-left-color: var(--kb-border-strong) !important;
+      border-style: dashed;
+    }
     .kb-board-card.is-overdue { border-color: rgba(239, 68, 68, 0.48); }
     .kb-board-card.is-focus { background: linear-gradient(90deg, rgba(245, 158, 11, 0.06), var(--kb-card) 45%); }
 
@@ -1014,6 +1045,15 @@
     }
     .kb-mini-checkbox:hover { border-color: var(--kb-blue); }
     .kb-mini-checkbox.checked { color: #FFFFFF; }
+    .kb-mini-checkbox.is-missed-btn {
+      border: none;
+      background: transparent;
+      color: var(--kb-muted);
+      font-size: 13px;
+      line-height: 1;
+      font-weight: 700;
+    }
+    .kb-mini-checkbox.is-missed-btn:hover { color: var(--kb-blue); background: var(--kb-blue-soft); border-radius: 50%; }
 
     .kb-board-card-title {
       font-size: 12px;
@@ -1029,6 +1069,12 @@
     }
     .kb-board-card.is-done .kb-board-card-title {
       text-decoration: line-through;
+      color: var(--kb-muted);
+      font-weight: 500;
+    }
+    .kb-board-card.is-missed .kb-board-card-title {
+      text-decoration: line-through;
+      text-decoration-style: dashed;
       color: var(--kb-muted);
       font-weight: 500;
     }
@@ -1163,10 +1209,11 @@
       color: var(--kb-text);
       font-variant-numeric: tabular-nums;
     }
-    .kb-overview-stats { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
-    .kb-stat-box { display: flex; flex-direction: column; gap: 2px; }
-    .kb-stat-label { font-size: 11px; color: var(--kb-muted); }
-    .kb-stat-value { font-size: 18px; font-weight: 700; color: var(--kb-text); font-variant-numeric: tabular-nums; }
+    .kb-overview-stats { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; text-align: center; }
+    .kb-stat-box { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .kb-stat-label { font-size: 10.5px; color: var(--kb-muted); white-space: nowrap; }
+    .kb-stat-value { font-size: 16.5px; font-weight: 700; color: var(--kb-text); font-variant-numeric: tabular-nums; }
+    .kb-stat-value.is-missed-stat { color: var(--kb-muted); }
 
     .kb-goals-list { display: flex; flex-direction: column; gap: 10px; }
     .kb-goal-item {
@@ -1495,9 +1542,64 @@
       pointer-events: none;
       transition: opacity 0.18s ease, transform 0.18s ease;
       z-index: 1500;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      max-width: min(92vw, 520px);
     }
     body.dark-mode .kb-toast { background: #F1F5F9; color: #0F172A; }
     .kb-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .kb-toast.has-undo { pointer-events: auto; padding-right: 10px; }
+    .kb-toast-undo {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .kb-toast-undo:hover { background: rgba(255, 255, 255, 0.26); }
+    body.dark-mode .kb-toast-undo {
+      border-color: rgba(15, 23, 42, 0.25);
+      background: rgba(15, 23, 42, 0.08);
+      color: #0F172A;
+    }
+    body.dark-mode .kb-toast-undo:hover { background: rgba(15, 23, 42, 0.16); }
+
+    /* Floating action menu (missed tasks / quick-parse category picker) */
+    .kb-floating-menu {
+      position: fixed;
+      z-index: 1200;
+      min-width: 148px;
+      background: var(--kb-card);
+      border: 1px solid var(--kb-border-strong);
+      border-radius: 11px;
+      padding: 5px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .kb-floating-menu[hidden] { display: none; }
+    .kb-floating-menu-item {
+      border: none;
+      background: transparent;
+      color: var(--kb-text);
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+    .kb-floating-menu-item:hover { background: var(--kb-surface); color: var(--kb-blue); }
 
     /* Responsive adjustments */
     @media (max-width: 1320px) {
@@ -1547,6 +1649,7 @@
       </nav>
 
       <div class="kb-titlebar-actions">
+        <button id="settingsBtn" class="kb-tool-btn" type="button" title="看板设置（逾期自动关闭等）">⚙️ 设置</button>
         <button id="shortcutsBtn" class="kb-tool-btn" type="button" title="查看快捷键与智能输入语法 (?)">⌨️ 快捷键</button>
         <button id="themeToggleBtn" class="kb-tool-btn" type="button" title="切换浅色/深色主题">🌙 深色</button>
         <button id="exportBtn" class="kb-tool-btn" type="button" title="导出 JSON 数据备份">导出</button>
@@ -1617,6 +1720,7 @@
               <option value="todo">待办 (todo)</option>
               <option value="doing">进行中 (doing)</option>
               <option value="done">已完成 (done)</option>
+              <option value="missed">未完成 (missed)</option>
             </select>
           </div>
         </div>
@@ -1876,7 +1980,61 @@
     </div>
   </div>
 
-  <div id="toastEl" class="kb-toast" role="status" aria-live="polite"></div>
+  <!-- Settings Modal -->
+  <div id="settingsModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="settingsModalTitle" class="kb-modal-title">⚙️ 看板设置</h2>
+        <button id="settingsModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <form id="settingsForm" class="kb-form-grid">
+        <div class="kb-field">
+          <label class="kb-label" for="autoMissDaysSelect">逾期任务自动关闭（自动标记为「未完成」）</label>
+          <select id="autoMissDaysSelect" class="kb-select">
+            <option value="0">关闭（默认，仅手动标记未完成）</option>
+            <option value="3">逾期超过 3 天自动标记未完成</option>
+            <option value="7">逾期超过 7 天自动标记未完成</option>
+            <option value="14">逾期超过 14 天自动标记未完成</option>
+          </select>
+          <div id="autoMissPreviewHint" style="font-size:12px;color:var(--kb-muted);margin-top:4px;"></div>
+        </div>
+        <div class="kb-review-snapshot" style="font-size:12px;color:var(--kb-text-secondary);">
+          自动关闭会在打开页面或跨零点时执行一次；被标记为「未完成」的任务仍计入完成率分母，且可随时恢复为待办或补记完成。
+        </div>
+        <div class="kb-modal-foot">
+          <div class="kb-btn-group">
+            <button id="settingsCancelBtn" class="kb-btn" type="button">取消</button>
+            <button id="settingsSaveBtn" class="kb-btn kb-btn-primary" type="submit">保存设置</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reusable Confirm Modal -->
+  <div id="confirmModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" style="max-width:420px;" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="confirmModalTitle" class="kb-modal-title">请确认操作</h2>
+        <button id="confirmModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="confirmModalMessage" style="font-size:13.5px;color:var(--kb-text-secondary);line-height:1.55;"></div>
+      <div class="kb-modal-foot">
+        <div class="kb-btn-group">
+          <button id="confirmCancelBtn" class="kb-btn" type="button">取消</button>
+          <button id="confirmOkBtn" class="kb-btn kb-btn-primary" type="button">确认</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Action Menu (missed tasks / quick-parse category picker) -->
+  <div id="floatingActionMenu" class="kb-floating-menu" hidden></div>
+
+  <div id="toastEl" class="kb-toast" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button id="toastUndoBtn" class="kb-toast-undo" type="button" hidden>撤销</button>
+  </div>
 
   <script>
     (() => {
@@ -2492,7 +2650,8 @@
           recurringRules: [],
           goals: [],
           tasks: [],
-          weeklyReviews: {}
+          weeklyReviews: {},
+          settings: { autoMissDays: 0 }
         };
       }
 
@@ -2534,6 +2693,18 @@
         el.value = '';
       }
 
+      function isOpenStatus(status) {
+        return !status || status === 'todo' || status === 'doing';
+      }
+
+      const VALID_AUTO_MISS_DAYS = new Set([0, 3, 7, 14]);
+      function normalizeSettings(raw) {
+        const n = Number(raw && raw.autoMissDays);
+        return {
+          autoMissDays: VALID_AUTO_MISS_DAYS.has(n) ? n : 0
+        };
+      }
+
       function dedupeRecurringTasksInState(targetState) {
         if (!targetState || !Array.isArray(targetState.tasks)) return false;
         const groups = new Map();
@@ -2544,7 +2715,7 @@
             groups.get(key).push(t);
           }
         }
-        const statusRank = s => (s === 'done' ? 3 : (s === 'doing' ? 2 : 1));
+        const statusRank = s => (s === 'done' ? 4 : (s === 'doing' ? 3 : (s === 'missed' ? 1 : 2)));
         const dropIds = new Set();
         for (const list of groups.values()) {
           if (list.length <= 1) continue;
@@ -2560,9 +2731,9 @@
           const keep = sorted[0];
           for (let i = 1; i < sorted.length; i++) {
             const dup = sorted[i];
-            if (dup.pinned) keep.pinned = true;
+            if (dup.pinned && keep.status !== 'missed') keep.pinned = true;
             if (!keep.note && dup.note) keep.note = dup.note;
-            if (!keep.rolledFrom && dup.rolledFrom && keep.status !== 'done') keep.rolledFrom = dup.rolledFrom;
+            if (!keep.rolledFrom && dup.rolledFrom && isOpenStatus(keep.status)) keep.rolledFrom = dup.rolledFrom;
             dropIds.add(dup.id);
           }
         }
@@ -2584,7 +2755,8 @@
             goals: Array.isArray(parsed.goals) ? parsed.goals : [],
             tasks: parsed.tasks,
             recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
-            weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {}
+            weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {},
+            settings: normalizeSettings(parsed.settings)
           };
           if (dedupeRecurringTasksInState(loaded)) {
             safeStorageSet(STORAGE_KEY, JSON.stringify(loaded));
@@ -2610,6 +2782,36 @@
         dragTaskId: null,
         reviewWeekId: currentWeekId
       };
+
+      function getAutoMissCandidates(days = (state.settings && state.settings.autoMissDays) || 0, anchorToday = DEFAULT_TODAY) {
+        const n = Number(days) || 0;
+        if (!n) return [];
+        const cutoff = addDaysYMD(anchorToday, -n);
+        return state.tasks.filter(t => t.date && t.date < cutoff && isOpenStatus(t.status));
+      }
+
+      function applyAutoMissPolicy(anchorToday = DEFAULT_TODAY) {
+        const days = (state.settings && state.settings.autoMissDays) || 0;
+        if (!days) return [];
+        const targets = getAutoMissCandidates(days, anchorToday);
+        if (!targets.length) return [];
+        const snapshot = targets.map(t => ({
+          id: t.id,
+          status: t.status,
+          doneAt: t.doneAt,
+          missedAt: t.missedAt,
+          pinned: t.pinned
+        }));
+        const nowIso = new Date().toISOString();
+        for (const t of targets) {
+          t.status = 'missed';
+          t.missedAt = nowIso;
+          delete t.doneAt;
+          t.pinned = false;
+        }
+        persistState();
+        return snapshot;
+      }
 
       function hasDemoData() {
         return state.tasks.some(t => DEMO_TASK_ID_RE.test(t.id) || t.ruleId === 'rule-daily-read')
@@ -2639,7 +2841,15 @@
           if (wasOnOldToday) ui.selectedDate = DEFAULT_TODAY;
           if (wasOnOldWeek) ui.activeWeekId = currentWeekId;
           ui.rolloverBannerDismissed = false;
+          const autoClosed = applyAutoMissPolicy(DEFAULT_TODAY);
           render();
+          if (autoClosed.length) {
+            showToast(`已自动将 ${autoClosed.length} 项长期逾期任务标记为未完成`, {
+              undoLabel: '撤销',
+              duration: 5000,
+              onUndo: () => restoreStatusSnapshot(autoClosed)
+            });
+          }
         }
       }
       window.addEventListener('focus', syncLiveToday);
@@ -2973,11 +3183,12 @@
         const datesSet = new Set(getWeekDates(weekId));
         const weekTasks = state.tasks.filter(t => t.date && datesSet.has(t.date));
         const totalCount = weekTasks.length;
-        const todoCount = weekTasks.filter(t => t.status === 'todo').length;
+        const todoCount = weekTasks.filter(t => !t.status || t.status === 'todo').length;
         const doingCount = weekTasks.filter(t => t.status === 'doing').length;
         const doneCount = weekTasks.filter(t => t.status === 'done').length;
+        const missedCount = weekTasks.filter(t => t.status === 'missed').length;
         const completionRate = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
-        return { weekTasks, totalCount, todoCount, doingCount, doneCount, completionRate };
+        return { weekTasks, totalCount, todoCount, doingCount, doneCount, missedCount, completionRate };
       }
 
       function selectWeekGoals(weekId) {
@@ -3002,7 +3213,7 @@
 
       function selectOverdueTasks(anchorToday = DEFAULT_TODAY) {
         return state.tasks
-          .filter(t => t.date && t.date < anchorToday && t.status !== 'done')
+          .filter(t => t.date && t.date < anchorToday && isOpenStatus(t.status))
           .sort((a, b) => {
             if (a.date !== b.date) return a.date.localeCompare(b.date);
             return (a.time || '99:99').localeCompare(b.time || '99:99');
@@ -3071,14 +3282,95 @@
         </svg>`;
       }
 
-      // ---------------- Toast & Hover Popover ----------------
+      // ---------------- Toast, Floating Menu, Confirm & Hover Popover ----------------
       let toastTimer = null;
-      function showToast(msg) {
-        const el = document.getElementById('toastEl');
-        el.textContent = msg;
-        el.classList.add('show');
+      let activeToastUndo = null;
+      const toastEl = document.getElementById('toastEl');
+      const toastMsgEl = document.getElementById('toastMsg');
+      const toastUndoBtnEl = document.getElementById('toastUndoBtn');
+
+      function showToast(msg, options = {}) {
+        const { undoLabel = '', onUndo = null, duration = 2300 } = options || {};
+        toastMsgEl.textContent = msg;
+        if (undoLabel && typeof onUndo === 'function') {
+          activeToastUndo = onUndo;
+          toastUndoBtnEl.textContent = undoLabel;
+          toastUndoBtnEl.hidden = false;
+          toastEl.classList.add('has-undo');
+        } else {
+          activeToastUndo = null;
+          toastUndoBtnEl.hidden = true;
+          toastEl.classList.remove('has-undo');
+        }
+        toastEl.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show', 'has-undo');
+          activeToastUndo = null;
+          toastUndoBtnEl.hidden = true;
+        }, duration);
+      }
+
+      toastUndoBtnEl.addEventListener('click', () => {
+        const fn = activeToastUndo;
+        activeToastUndo = null;
+        clearTimeout(toastTimer);
+        toastEl.classList.remove('show', 'has-undo');
+        toastUndoBtnEl.hidden = true;
+        if (typeof fn === 'function') fn();
+      });
+
+      const floatingMenuEl = document.getElementById('floatingActionMenu');
+      function hideFloatingMenu() {
+        floatingMenuEl.hidden = true;
+        floatingMenuEl.innerHTML = '';
+      }
+
+      function showFloatingMenu(anchorEl, items) {
+        floatingMenuEl.innerHTML = items.map((item, idx) =>
+          `<button class="kb-floating-menu-item" type="button" data-menu-idx="${idx}">${item.html}</button>`
+        ).join('');
+        floatingMenuEl._handlers = items.map(i => i.onClick);
+        floatingMenuEl.hidden = false;
+        const rect = anchorEl.getBoundingClientRect();
+        const menuRect = floatingMenuEl.getBoundingClientRect();
+        let left = rect.left;
+        if (left + menuRect.width > window.innerWidth - 10) {
+          left = Math.max(10, window.innerWidth - menuRect.width - 10);
+        }
+        let top = rect.bottom + 6;
+        if (top + menuRect.height > window.innerHeight - 10) {
+          top = Math.max(10, rect.top - menuRect.height - 6);
+        }
+        floatingMenuEl.style.left = `${left}px`;
+        floatingMenuEl.style.top = `${top}px`;
+      }
+
+      floatingMenuEl.addEventListener('click', e => {
+        const btn = e.target.closest('[data-menu-idx]');
+        if (!btn) return;
+        e.stopPropagation();
+        const idx = Number(btn.dataset.menuIdx);
+        const handler = floatingMenuEl._handlers && floatingMenuEl._handlers[idx];
+        hideFloatingMenu();
+        if (typeof handler === 'function') handler();
+      });
+
+      document.addEventListener('click', e => {
+        if (!floatingMenuEl.hidden && !floatingMenuEl.contains(e.target) && !e.target.closest('[data-action="open-missed-menu"]')) {
+          hideFloatingMenu();
+        }
+      });
+
+      let confirmCallback = null;
+      function openConfirmModal(title, message, okLabel, onConfirm) {
+        hideHoverPopover();
+        hideFloatingMenu();
+        document.getElementById('confirmModalTitle').textContent = title || '请确认操作';
+        document.getElementById('confirmModalMessage').textContent = message || '';
+        document.getElementById('confirmOkBtn').textContent = okLabel || '确认';
+        confirmCallback = onConfirm;
+        document.getElementById('confirmModalBackdrop').hidden = false;
       }
 
       const popoverEl = document.getElementById('cardHoverPopover');
@@ -3094,11 +3386,19 @@
         const goal = task.goalId ? state.goals.find(g => g.id === task.goalId) : null;
         const rule = getRuleForTask(task);
         const isBacklog = !task.date;
-        const isOverdue = Boolean(task.date && task.date < DEFAULT_TODAY && task.status !== 'done');
+        const isMissed = task.status === 'missed';
+        const isOverdue = Boolean(task.date && task.date < DEFAULT_TODAY && isOpenStatus(task.status));
         const stageObj = isBacklog ? (STAGES.find(s => s.key === (task.stage || 'idea')) || STAGES[0]) : null;
         const statusLabel = isBacklog
           ? stageObj.label
-          : (task.status === 'done' ? '已完成' : (task.status === 'doing' ? '进行中' : '待办'));
+          : (task.status === 'done'
+              ? '已完成'
+              : (isMissed
+                  ? '未完成（已关闭）'
+                  : (task.status === 'doing' ? '进行中' : '待办')));
+        const missedDateText = isMissed && task.missedAt
+          ? formatMonthDayDot(formatYMDFromUTC(new Date(task.missedAt)))
+          : '';
         const noteText = String(task.note || (rule && rule.note) || '').trim();
         const ruleEndSuffix = rule && rule.endDate ? ` · 至 ${formatMonthDayDot(rule.endDate)} 止` : '';
 
@@ -3109,13 +3409,14 @@
             <span class="kb-badge" style="background:${cat.color}1A;color:${cat.color};">${esc(cat.name)}</span>
             <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-text-secondary);border:1px solid var(--kb-border);">${esc(task.date || '灵感池')}${task.time ? ` ${esc(task.time)}` : ''}</span>
             <span class="kb-badge" style="background:var(--kb-surface);color:var(--kb-muted);border:1px solid var(--kb-border);">${esc(statusLabel)}</span>
+            ${isMissed && missedDateText ? `<span class="kb-badge kb-badge-missed">⊘ 关闭于 ${esc(missedDateText)}</span>` : ''}
             ${task.pinned ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
             ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${esc(FREQ_LABELS[rule.frequency] || '周期')}${esc(ruleEndSuffix)}</span>` : ''}
             ${isOverdue ? `<span class="kb-badge kb-badge-overdue">🔴 逾期未完成</span>` : ''}
             ${task.rolledFrom ? `<span class="kb-badge kb-badge-rolled">↪ 顺延自 ${formatMonthDayDot(task.rolledFrom)}</span>` : ''}
             ${goal ? `<span class="kb-goal-chip">🎯 ${esc(goal.title)}</span>` : ''}
           </div>
-          <div class="kb-popover-hint">${isBacklog ? '点击编辑标题与备注 · 拖拽到左侧日期列排期' : '点击卡片编辑标题与备注 · 拖拽可跨天改期'}</div>
+          <div class="kb-popover-hint">${isBacklog ? '点击编辑标题与备注 · 拖拽到左侧日期列排期' : (isMissed ? '点击左侧 ⊘ 可恢复待办或补记完成 · 拖拽到今天自动恢复' : '点击卡片编辑标题与备注 · 拖拽可跨天改期')}</div>
         `;
         popoverEl.hidden = false;
 
@@ -3135,23 +3436,109 @@
       }
 
       // ---------------- Mutations ----------------
+      function restoreStatusSnapshot(snapshot) {
+        if (!Array.isArray(snapshot) || !snapshot.length) return;
+        for (const prev of snapshot) {
+          const task = state.tasks.find(t => t.id === prev.id);
+          if (!task) continue;
+          task.status = prev.status || 'todo';
+          if (prev.doneAt) task.doneAt = prev.doneAt;
+          else delete task.doneAt;
+          if (prev.missedAt) task.missedAt = prev.missedAt;
+          else delete task.missedAt;
+          task.pinned = Boolean(prev.pinned);
+        }
+        persistState();
+        render();
+        showToast('已撤销上次操作');
+      }
+
       function toggleTaskDone(taskId) {
         const task = state.tasks.find(t => t.id === taskId);
         if (!task) return;
         if (task.status === 'done') {
           task.status = 'todo';
           delete task.doneAt;
+          delete task.missedAt;
         } else {
           task.status = 'done';
           task.doneAt = new Date().toISOString();
+          delete task.missedAt;
         }
         persistState();
         render();
       }
 
+      function markTaskMissed(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task || task.status === 'missed') return;
+        const snapshot = [{
+          id: task.id,
+          status: task.status,
+          doneAt: task.doneAt,
+          missedAt: task.missedAt,
+          pinned: task.pinned
+        }];
+        task.status = 'missed';
+        task.missedAt = new Date().toISOString();
+        delete task.doneAt;
+        task.pinned = false;
+        persistState();
+        render();
+        showToast('已标记为未完成并归档', {
+          undoLabel: '撤销',
+          duration: 5000,
+          onUndo: () => restoreStatusSnapshot(snapshot)
+        });
+      }
+
+      function markAllOverdueMissed() {
+        const overdue = selectOverdueTasks(DEFAULT_TODAY);
+        if (!overdue.length) return;
+        const snapshot = overdue.map(t => ({
+          id: t.id,
+          status: t.status,
+          doneAt: t.doneAt,
+          missedAt: t.missedAt,
+          pinned: t.pinned
+        }));
+        const nowIso = new Date().toISOString();
+        for (const task of overdue) {
+          task.status = 'missed';
+          task.missedAt = nowIso;
+          delete task.doneAt;
+          task.pinned = false;
+        }
+        ui.rolloverBannerDismissed = false;
+        ui.rolloverExpanded = false;
+        persistState();
+        render();
+        showToast(`已将 ${overdue.length} 项逾期任务标记为未完成并归档`, {
+          undoLabel: '撤销',
+          duration: 5000,
+          onUndo: () => restoreStatusSnapshot(snapshot)
+        });
+      }
+
+      function restoreTask(taskId, targetStatus = 'todo') {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const nextStatus = targetStatus === 'done' ? 'done' : 'todo';
+        task.status = nextStatus;
+        delete task.missedAt;
+        if (nextStatus === 'done') {
+          task.doneAt = new Date().toISOString();
+        } else {
+          delete task.doneAt;
+        }
+        persistState();
+        render();
+        showToast(nextStatus === 'done' ? '已补记为已完成' : '已恢复为待办');
+      }
+
       function cycleTaskDoing(taskId) {
         const task = state.tasks.find(t => t.id === taskId);
-        if (!task || task.status === 'done') return;
+        if (!task || !isOpenStatus(task.status)) return;
         task.status = task.status === 'doing' ? 'todo' : 'doing';
         persistState();
         render();
@@ -3160,7 +3547,7 @@
 
       function toggleTaskFocus(taskId) {
         const task = state.tasks.find(t => t.id === taskId);
-        if (!task) return;
+        if (!task || task.status === 'missed') return;
         task.pinned = !task.pinned;
         persistState();
         render();
@@ -3171,27 +3558,38 @@
         const oldDate = task.date || '';
         if (oldDate === targetDate) {
           if (targetOrder !== null) task.order = targetOrder;
-          return { merged: false, sameDay: true, wasBacklog: false };
+          return { merged: false, sameDay: true, wasBacklog: false, restoredFromMissed: false };
         }
         const wasBacklog = !oldDate;
+        const shouldRestoreMissed = Boolean(task.status === 'missed' && targetDate && targetDate >= DEFAULT_TODAY);
         const rule = getRuleForTask(task);
         if (rule) {
           if (oldDate) markRuleSkipDate(rule, oldDate);
           if (targetDate) unmarkRuleSkipDate(rule, targetDate);
           const existingTarget = state.tasks.find(t => t.id !== task.id && t.ruleId === rule.id && t.date === targetDate);
           if (existingTarget) {
-            if (task.pinned) existingTarget.pinned = true;
+            let restored = false;
+            if (task.pinned && existingTarget.status !== 'missed') existingTarget.pinned = true;
             if (task.note && !existingTarget.note) existingTarget.note = task.note;
             if (task.status === 'done' && existingTarget.status !== 'done') {
               existingTarget.status = 'done';
               existingTarget.doneAt = task.doneAt || new Date().toISOString();
-            } else if (task.status === 'doing' && existingTarget.status === 'todo') {
+              delete existingTarget.missedAt;
+            } else if (isOpenStatus(task.status) && existingTarget.status === 'missed') {
+              existingTarget.status = task.status || 'todo';
+              delete existingTarget.missedAt;
+              restored = true;
+            } else if (task.status === 'doing' && (!existingTarget.status || existingTarget.status === 'todo')) {
               existingTarget.status = 'doing';
+            } else if (existingTarget.status === 'missed' && targetDate >= DEFAULT_TODAY) {
+              existingTarget.status = 'todo';
+              delete existingTarget.missedAt;
+              restored = true;
             }
             const candidateRoll = task.rolledFrom || oldDate;
             if (
               (isRollover || (oldDate && oldDate < DEFAULT_TODAY)) &&
-              existingTarget.status !== 'done' &&
+              isOpenStatus(existingTarget.status) &&
               candidateRoll &&
               candidateRoll !== targetDate
             ) {
@@ -3201,8 +3599,15 @@
             if (existingTarget.rescheduledFrom === targetDate) delete existingTarget.rescheduledFrom;
             if (targetOrder !== null) existingTarget.order = targetOrder;
             state.tasks = state.tasks.filter(t => t.id !== task.id);
-            return { merged: true, sameDay: false, wasBacklog };
+            return { merged: true, sameDay: false, wasBacklog, restoredFromMissed: restored };
           }
+        }
+
+        let restoredFromMissed = false;
+        if (shouldRestoreMissed) {
+          task.status = 'todo';
+          delete task.missedAt;
+          restoredFromMissed = true;
         }
 
         if (isRollover && oldDate) {
@@ -3236,7 +3641,7 @@
           delete task.stage;
           if (!task.time) task.time = '10:00';
         }
-        return { merged: false, sameDay: false, wasBacklog };
+        return { merged: false, sameDay: false, wasBacklog, restoredFromMissed };
       }
 
       function rolloverTaskToToday(taskId) {
@@ -3292,6 +3697,8 @@
         const info = formatDayHeaderZH(targetDate);
         if (res.merged) {
           showToast(`已合并至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)}) 的周期任务`);
+        } else if (res.restoredFromMissed) {
+          showToast(`已重新安排至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)}) 并恢复为待办`);
         } else {
           showToast(res.wasBacklog
             ? `已排期至 ${info.weekdayZh} (${formatMonthDayDot(targetDate)})`
@@ -3310,6 +3717,7 @@
         task.time = '';
         task.status = 'todo';
         delete task.doneAt;
+        delete task.missedAt;
         delete task.rolledFrom;
         delete task.rescheduledFrom;
         task.pinned = false;
@@ -3418,9 +3826,10 @@
                       <span class="kb-badge" style="background:${cat.color}1A;color:${cat.color};">${formatMonthDayDot(t.date)}</span>
                       <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.title)}</span>
                     </div>
-                    <div style="display:flex;align-items:center;gap:6px;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       <button class="kb-btn kb-btn-sm kb-btn-primary" type="button" data-action="rollover-one" data-id="${esc(t.id)}">顺延到今天</button>
                       <button class="kb-btn kb-btn-sm" type="button" data-action="toggle-done" data-id="${esc(t.id)}">直接完成</button>
+                      <button class="kb-btn kb-btn-sm" type="button" data-action="miss-one" data-id="${esc(t.id)}">标记未完成</button>
                     </div>
                   </div>
                 `;
@@ -3438,6 +3847,7 @@
               <div class="kb-rollover-actions">
                 <button id="rolloverToggleDetailBtn" class="kb-btn kb-btn-sm" type="button" data-action="toggle-rollover-detail">${ui.rolloverExpanded ? '收起明细' : '查看明细'}</button>
                 <button id="rolloverAllBtn" class="kb-btn kb-btn-sm kb-btn-primary" type="button" data-action="rollover-all">一键顺延到今天</button>
+                <button id="missAllOverdueBtn" class="kb-btn kb-btn-sm" type="button" data-action="miss-all-overdue">全部标记未完成</button>
                 <button id="dismissRolloverBtn" class="kb-btn kb-btn-sm" type="button" data-action="dismiss-rollover">暂不处理</button>
               </div>
             </div>
@@ -3509,8 +3919,9 @@
           ? tasks.map(t => {
               const cat = getCategory(t.categoryId);
               const isDone = t.status === 'done';
+              const isMissed = t.status === 'missed';
               const isDoing = t.status === 'doing';
-              const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && !isDone);
+              const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && isOpenStatus(t.status));
               const goal = t.goalId ? goalMap.get(t.goalId) : null;
               const rule = getRuleForTask(t);
               const noteText = String(t.note || (rule && rule.note) || '').trim();
@@ -3518,10 +3929,19 @@
               const checkStyle = isDone
                 ? `background:${cat.color};border-color:${cat.color};`
                 : `border-color:${cat.color}88;`;
-
-              return `
-                <div class="kb-today-task ${isDone ? 'is-done' : ''} ${t.pinned ? 'is-focus' : ''} ${isOverdue ? 'is-overdue' : ''}" style="border-left-color:${cat.color};" data-task-id="${esc(t.id)}">
-                  <button
+              const missedTitle = isMissed && t.missedAt
+                ? `关闭于 ${formatMonthDayDot(formatYMDFromUTC(new Date(t.missedAt)))}`
+                : '未完成（已关闭）';
+              const leftControlHtml = isMissed
+                ? `<button
+                    class="kb-checkbox is-missed-btn"
+                    type="button"
+                    data-action="open-missed-menu"
+                    data-id="${esc(t.id)}"
+                    title="点击恢复待办或补记完成"
+                    aria-label="未完成任务操作：恢复待办或补记完成"
+                  >⊘</button>`
+                : `<button
                     class="kb-checkbox ${isDone ? 'checked' : ''}"
                     style="${checkStyle}"
                     type="button"
@@ -3529,14 +3949,19 @@
                     data-id="${esc(t.id)}"
                     aria-label="${isDone ? '标记为未完成' : '标记为已完成'}"
                     aria-pressed="${isDone}"
-                  >${isDone ? iconCheck(12) : ''}</button>
+                  >${isDone ? iconCheck(12) : ''}</button>`;
+
+              return `
+                <div class="kb-today-task ${isDone ? 'is-done' : ''} ${isMissed ? 'is-missed' : ''} ${t.pinned && !isMissed ? 'is-focus' : ''} ${isOverdue ? 'is-overdue' : ''}" style="border-left-color:${cat.color};" data-task-id="${esc(t.id)}">
+                  ${leftControlHtml}
                   <div class="kb-today-task-body" data-action="edit-task" data-id="${esc(t.id)}">
                     <div class="kb-today-task-title-row">
                       ${isOverdue ? `<span class="kb-overdue-dot" title="过去日期未完成任务"></span>` : ''}
                       <span class="kb-today-task-title">${esc(t.title)}</span>
-                      ${t.pinned ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
+                      ${t.pinned && !isMissed ? `<span class="kb-badge kb-badge-focus">★ 今日重点</span>` : ''}
                       ${rule ? `<span class="kb-badge kb-badge-repeat">🔁 ${esc(FREQ_LABELS[rule.frequency] || '周期')}${esc(ruleEndSuffix)}</span>` : ''}
                       ${isDoing ? `<span class="kb-badge kb-badge-doing">进行中</span>` : ''}
+                      ${isMissed ? `<span class="kb-badge kb-badge-missed" title="${esc(missedTitle)}">⊘ 未完成</span>` : ''}
                       ${isOverdue ? `<span class="kb-badge kb-badge-overdue">逾期未完成</span>` : ''}
                       ${t.rolledFrom ? `<span class="kb-badge kb-badge-rolled">↪ 顺延自 ${formatMonthDayDot(t.rolledFrom)}</span>` : ''}
                     </div>
@@ -3548,16 +3973,20 @@
                     </div>
                   </div>
                   <div class="kb-task-actions">
-                    ${isOverdue ? `<button class="kb-inline-rollover-btn" type="button" data-action="rollover-one" data-id="${esc(t.id)}" title="将此未完成任务顺延到今天">↪ 顺延至今天</button>` : ''}
-                    ${!isDone ? `<button class="kb-status-cycle-btn" type="button" data-action="cycle-doing" data-id="${esc(t.id)}" title="切换待办/进行中">${isDoing ? '切回待办' : '设为进行中'}</button>` : ''}
-                    <button
-                      class="kb-focus-btn ${t.pinned ? 'active' : ''}"
-                      type="button"
-                      data-action="toggle-focus"
-                      data-id="${esc(t.id)}"
-                      title="${t.pinned ? '取消今日重点（重点任务置顶优先执行）' : '设为当日重点并置顶排序'}"
-                      aria-pressed="${Boolean(t.pinned)}"
-                    >${t.pinned ? '★ 已设重点' : '☆ 设为重点'}</button>
+                    ${isMissed
+                      ? `<button class="kb-status-cycle-btn" type="button" data-action="restore-todo" data-id="${esc(t.id)}" title="恢复为待办状态">↩ 恢复待办</button>
+                         <button class="kb-status-cycle-btn" type="button" data-action="restore-done" data-id="${esc(t.id)}" title="补记为已完成">✓ 补记完成</button>`
+                      : `${isOverdue ? `<button class="kb-inline-rollover-btn" type="button" data-action="rollover-one" data-id="${esc(t.id)}" title="将此未完成任务顺延到今天">↪ 顺延至今天</button>
+                                        <button class="kb-status-cycle-btn" type="button" data-action="miss-one" data-id="${esc(t.id)}" title="标记为未完成并归档">⊘ 标记未完成</button>` : ''}
+                         ${!isDone ? `<button class="kb-status-cycle-btn" type="button" data-action="cycle-doing" data-id="${esc(t.id)}" title="切换待办/进行中">${isDoing ? '切回待办' : '设为进行中'}</button>` : ''}
+                         <button
+                           class="kb-focus-btn ${t.pinned ? 'active' : ''}"
+                           type="button"
+                           data-action="toggle-focus"
+                           data-id="${esc(t.id)}"
+                           title="${t.pinned ? '取消今日重点（重点任务置顶优先执行）' : '设为当日重点并置顶排序'}"
+                           aria-pressed="${Boolean(t.pinned)}"
+                         >${t.pinned ? '★ 已设重点' : '☆ 设为重点'}</button>`}
                     <button class="kb-icon-btn" type="button" data-action="edit-task" data-id="${esc(t.id)}" title="编辑任务详情" aria-label="编辑任务详情">${iconEdit(13)}</button>
                   </div>
                 </div>
@@ -3644,18 +4073,37 @@
       function renderBoardCardHtml(t, ymd) {
         const cat = getCategory(t.categoryId);
         const isDone = t.status === 'done';
+        const isMissed = t.status === 'missed';
         const isDoing = t.status === 'doing';
-        const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && !isDone);
+        const isOverdue = Boolean(t.date && t.date < DEFAULT_TODAY && isOpenStatus(t.status));
         const rule = getRuleForTask(t);
         const hasNote = Boolean(String(t.note || (rule && rule.note) || '').trim());
         const shortTitle = getShortCardTitle(t.title, cat.name);
         const checkStyle = isDone
           ? `background:${cat.color};border-color:${cat.color};`
           : `border-color:${cat.color}88;`;
+        const leftControlHtml = isMissed
+          ? `<button
+              class="kb-mini-checkbox is-missed-btn"
+              type="button"
+              data-action="open-missed-menu"
+              data-id="${esc(t.id)}"
+              title="点击恢复待办或补记完成"
+              aria-label="未完成任务操作：恢复待办或补记完成"
+            >⊘</button>`
+          : `<button
+              class="kb-mini-checkbox ${isDone ? 'checked' : ''}"
+              style="${checkStyle}"
+              type="button"
+              data-action="toggle-done"
+              data-id="${esc(t.id)}"
+              aria-label="${isDone ? '标记为未完成' : '标记为已完成'}"
+              aria-pressed="${isDone}"
+            >${isDone ? iconCheck(9) : ''}</button>`;
 
         return `
           <div
-            class="kb-board-card ${isDone ? 'is-done' : ''} ${isOverdue ? 'is-overdue' : ''} ${t.pinned ? 'is-focus' : ''}"
+            class="kb-board-card ${isDone ? 'is-done' : ''} ${isMissed ? 'is-missed' : ''} ${isOverdue ? 'is-overdue' : ''} ${t.pinned && !isMissed ? 'is-focus' : ''}"
             style="border-left-color:${cat.color};"
             draggable="true"
             data-drag-task-id="${esc(t.id)}"
@@ -3664,15 +4112,7 @@
             data-hover-task-id="${esc(t.id)}"
           >
             <div class="kb-board-card-top">
-              <button
-                class="kb-mini-checkbox ${isDone ? 'checked' : ''}"
-                style="${checkStyle}"
-                type="button"
-                data-action="toggle-done"
-                data-id="${esc(t.id)}"
-                aria-label="${isDone ? '标记为未完成' : '标记为已完成'}"
-                aria-pressed="${isDone}"
-              >${isDone ? iconCheck(9) : ''}</button>
+              ${leftControlHtml}
               <div class="kb-board-card-title" data-action="edit-task" data-id="${esc(t.id)}">${esc(shortTitle)}</div>
               ${isOverdue ? `<span class="kb-overdue-dot" title="过去日期未完成任务"></span>` : ''}
             </div>
@@ -3682,7 +4122,7 @@
                 ${isDoing ? `<span class="kb-doing-dot" title="进行中"></span>` : ''}
                 ${hasNote ? `<span class="kb-note-mini" title="含备注详情">${iconNote(11)}</span>` : ''}
                 ${t.ruleId ? `<span class="kb-repeat-mini" title="周期打卡任务">🔁</span>` : ''}
-                ${t.pinned ? `<span class="kb-star-mini" title="当日重点任务（置顶）">★</span>` : ''}
+                ${t.pinned && !isMissed ? `<span class="kb-star-mini" title="当日重点任务（置顶）">★</span>` : ''}
               </span>
             </div>
           </div>
@@ -3956,6 +4396,10 @@
                       <span class="kb-stat-label">已完成</span>
                       <span class="kb-stat-value" id="overviewDone">${weekStats.doneCount}</span>
                     </div>
+                    <div class="kb-stat-box">
+                      <span class="kb-stat-label">未完成</span>
+                      <span class="kb-stat-value is-missed-stat" id="overviewMissed">${weekStats.missedCount}</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -4001,6 +4445,7 @@
       // ---------------- Main Render ----------------
       function render() {
         hideHoverPopover();
+        hideFloatingMenu();
         const tabBtnToday = document.getElementById('tabBtnToday');
         const tabBtnWeek = document.getElementById('tabBtnWeek');
         tabBtnToday.classList.toggle('active', ui.activeTab === 'today');
@@ -4015,6 +4460,8 @@
       // ---------------- Modal Controllers ----------------
       function closeAllModals() {
         hideHoverPopover();
+        hideFloatingMenu();
+        confirmCallback = null;
         document.querySelectorAll('.kb-modal-backdrop').forEach(el => {
           el.hidden = true;
         });
@@ -4499,6 +4946,7 @@
             const cat = getCategory(rule.categoryId);
             const weekInstances = state.tasks.filter(t => t.ruleId === rule.id && t.date && weekDatesSet.has(t.date));
             const weekDone = weekInstances.filter(t => t.status === 'done').length;
+            const weekMissed = weekInstances.filter(t => t.status === 'missed').length;
             const freqText = rule.frequency === 'custom'
               ? formatWeekdaysSummaryZH(getRuleWeekdays('custom', rule.weekdays))
               : (FREQ_LABELS[rule.frequency] || '周期');
@@ -4513,7 +4961,7 @@
                   <span class="kb-legend-swatch" style="background:${cat.color};"></span>
                   <div style="min-width:0;display:flex;flex-direction:column;gap:1px;">
                     <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(rule.title)}</span>
-                    <span style="font-size:11px;color:var(--kb-muted);">${esc(freqText)} · ${esc(rule.time || '全天')} · ${endMeta} · 当周 ${weekDone}/${weekInstances.length}</span>
+                    <span style="font-size:11px;color:var(--kb-muted);">${esc(freqText)} · ${esc(rule.time || '全天')} · ${endMeta} · 当周 ${weekDone}/${weekInstances.length}${weekMissed ? ` (未完成 ${weekMissed})` : ''}</span>
                     ${noteText ? `<span style="font-size:11px;color:var(--kb-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(noteText)}">备注：${esc(noteText)}</span>` : ''}
                   </div>
                 </div>
@@ -4614,9 +5062,12 @@
           previewEl.innerHTML = `
             <div style="font-weight:700;">进度由关联任务实时计算：${prog.done}/${prog.total} 已完成 (${prog.pct}%)</div>
             ${prog.linked.length
-              ? `<div style="display:flex;flex-direction:column;gap:4px;">${prog.linked.map(t =>
-                  `<div style="color:${t.status === 'done' ? 'var(--kb-muted)' : 'var(--kb-text)'};">${t.status === 'done' ? '☑' : '☐'} ${esc(t.title)} <span style="color:var(--kb-faint);">(${t.date || '灵感池'})</span></div>`
-                ).join('')}</div>`
+              ? `<div style="display:flex;flex-direction:column;gap:4px;">${prog.linked.map(t => {
+                  const icon = t.status === 'done' ? '☑' : (t.status === 'missed' ? '⊘' : '☐');
+                  const extraStyle = t.status === 'missed' ? 'text-decoration:line-through;text-decoration-style:dashed;' : '';
+                  const colorStyle = (t.status === 'done' || t.status === 'missed') ? 'var(--kb-muted)' : 'var(--kb-text)';
+                  return `<div style="color:${colorStyle};${extraStyle}">${icon} ${esc(t.title)} <span style="color:var(--kb-faint);">(${esc(t.date || '灵感池')})</span></div>`;
+                }).join('')}</div>`
               : `<div style="color:var(--kb-muted);">暂无关联任务，请在编辑任务时选择此核心任务。</div>`}
           `;
         } else {
@@ -4635,13 +5086,24 @@
           const p = selectGoalProgress(g.id);
           return `- ${g.title}：${p.pct}% (${p.done}/${p.total})`;
         }).join('\n');
+        const missedTasks = stats.weekTasks
+          .filter(t => t.status === 'missed')
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const missedSection = missedTasks.length
+          ? [
+              ``,
+              `### 未完成（已关闭）`,
+              ...missedTasks.map(t => `- ⊘ ${t.title} (${formatMonthDayDot(t.date)})`)
+            ]
+          : [];
 
         return [
           `# ${meta.year}年第${meta.weekNo}周复盘 (${meta.rangeLabel})`,
           ``,
           `## 1. 本周数据概览`,
-          `- 总任务数：${stats.totalCount} | 已完成：${stats.doneCount} | 进行中：${stats.doingCount} | 待办：${stats.todoCount}`,
+          `- 总任务数：${stats.totalCount} | 已完成：${stats.doneCount} | 进行中：${stats.doingCount} | 待办：${stats.todoCount} | 未完成：${stats.missedCount}`,
           `- 总体完成率：${stats.completionRate}%`,
+          ...missedSection,
           ``,
           `## 2. 核心任务进度 (Key Focus)`,
           goalLines || '- 本周暂未设定核心任务',
@@ -4673,6 +5135,7 @@
             <span style="color:var(--kb-blue);">${stats.doneCount}/${stats.totalCount} 已完成 · ${stats.completionRate}%</span>
             <span>进行中 ${stats.doingCount}</span>
             <span>待办 ${stats.todoCount}</span>
+            <span>未完成 ${stats.missedCount}</span>
           </div>
           ${goals.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${goals.map(g => {
@@ -4700,6 +5163,28 @@
         document.getElementById('shortcutsModalBackdrop').hidden = false;
       }
 
+      function updateAutoMissPreviewHint() {
+        const sel = document.getElementById('autoMissDaysSelect');
+        const hint = document.getElementById('autoMissPreviewHint');
+        const days = Number(sel.value) || 0;
+        if (!days) {
+          hint.textContent = '已关闭：逾期任务仅在你手动点击「标记未完成」时关闭。';
+          return;
+        }
+        const candidates = getAutoMissCandidates(days, DEFAULT_TODAY);
+        hint.textContent = candidates.length
+          ? `当前有 ${candidates.length} 项逾期超过 ${days} 天的任务，保存后将标记为未完成并归档。`
+          : `当前没有逾期超过 ${days} 天的待办任务。`;
+      }
+
+      function openSettingsModal() {
+        hideHoverPopover();
+        const days = (state.settings && state.settings.autoMissDays) || 0;
+        document.getElementById('autoMissDaysSelect').value = String(days);
+        updateAutoMissPreviewHint();
+        document.getElementById('settingsModalBackdrop').hidden = false;
+      }
+
       // ---------------- Top Bar & Utility Events ----------------
       document.getElementById('tabBtnToday').addEventListener('click', () => {
         ui.activeTab = 'today';
@@ -4710,6 +5195,44 @@
         ui.activeTab = 'week';
         ui.activeWeekId = getISOWeekInfo(ui.selectedDate).weekId;
         render();
+      });
+
+      document.getElementById('settingsBtn').addEventListener('click', openSettingsModal);
+      document.getElementById('settingsModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('settingsCancelBtn').addEventListener('click', closeAllModals);
+      document.getElementById('autoMissDaysSelect').addEventListener('change', updateAutoMissPreviewHint);
+      document.getElementById('settingsForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const days = Number(document.getElementById('autoMissDaysSelect').value) || 0;
+        state.settings = normalizeSettings({ autoMissDays: days });
+        const closed = applyAutoMissPolicy(DEFAULT_TODAY);
+        persistState();
+        closeAllModals();
+        render();
+        if (closed.length) {
+          showToast(`设置已保存，已将 ${closed.length} 项逾期超过 ${days} 天的任务标记为未完成`, {
+            undoLabel: '撤销',
+            duration: 5000,
+            onUndo: () => restoreStatusSnapshot(closed)
+          });
+        } else {
+          showToast(days ? `设置已保存：逾期超过 ${days} 天自动标记未完成` : '设置已保存：已关闭自动标记未完成');
+        }
+      });
+
+      document.getElementById('confirmModalClose').addEventListener('click', () => {
+        confirmCallback = null;
+        document.getElementById('confirmModalBackdrop').hidden = true;
+      });
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+        confirmCallback = null;
+        document.getElementById('confirmModalBackdrop').hidden = true;
+      });
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const fn = confirmCallback;
+        confirmCallback = null;
+        document.getElementById('confirmModalBackdrop').hidden = true;
+        if (typeof fn === 'function') fn();
       });
 
       document.getElementById('shortcutsBtn').addEventListener('click', openShortcutsModal);
@@ -4774,7 +5297,8 @@
               goals: Array.isArray(parsed.goals) ? parsed.goals : [],
               tasks: parsed.tasks,
               recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
-              weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {}
+              weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {},
+              settings: normalizeSettings(parsed.settings)
             };
             dedupeRecurringTasksInState(state);
             persistState();
@@ -4907,6 +5431,38 @@
           case 'rollover-all':
             rolloverAllOverdueToToday();
             break;
+          case 'miss-one':
+            e.stopPropagation();
+            markTaskMissed(id);
+            break;
+          case 'miss-all-overdue': {
+            e.stopPropagation();
+            const overdueList = selectOverdueTasks(DEFAULT_TODAY);
+            if (!overdueList.length) break;
+            openConfirmModal(
+              '全部标记为未完成',
+              `将 ${overdueList.length} 项标记为未完成并归档，可随时恢复。`,
+              `标记 ${overdueList.length} 项未完成`,
+              () => markAllOverdueMissed()
+            );
+            break;
+          }
+          case 'restore-todo':
+            e.stopPropagation();
+            restoreTask(id, 'todo');
+            break;
+          case 'restore-done':
+            e.stopPropagation();
+            restoreTask(id, 'done');
+            break;
+          case 'open-missed-menu':
+            e.stopPropagation();
+            hideHoverPopover();
+            showFloatingMenu(target, [
+              { html: '↩ 恢复为待办', onClick: () => restoreTask(id, 'todo') },
+              { html: '✓ 补记为已完成', onClick: () => restoreTask(id, 'done') }
+            ]);
+            break;
           case 'toggle-rollover-detail':
             ui.rolloverExpanded = !ui.rolloverExpanded;
             render();
@@ -5031,7 +5587,10 @@
         hideHoverPopover();
       });
 
-      window.addEventListener('scroll', hideHoverPopover, true);
+      window.addEventListener('scroll', () => {
+        hideHoverPopover();
+        hideFloatingMenu();
+      }, true);
 
       // ---------------- HTML5 Drag and Drop (Cross-Day, Backlog <-> Days) ----------------
       mainContentEl.addEventListener('dragstart', e => {
@@ -5465,15 +6024,23 @@
             task.date = date;
             task.time = time;
             task.status = status;
-            task.pinned = pinned;
+            task.pinned = status === 'missed' ? false : pinned;
             if (date !== originalDate) {
               delete task.rolledFrom;
               delete task.rescheduledFrom;
             }
             if (stage) task.stage = stage;
             else delete task.stage;
-            if (status === 'done' && !task.doneAt) task.doneAt = new Date().toISOString();
-            if (status !== 'done') delete task.doneAt;
+            if (status === 'done') {
+              if (!task.doneAt) task.doneAt = new Date().toISOString();
+              delete task.missedAt;
+            } else if (status === 'missed') {
+              if (!task.missedAt) task.missedAt = new Date().toISOString();
+              delete task.doneAt;
+            } else {
+              delete task.doneAt;
+              delete task.missedAt;
+            }
 
             // Update or attach recurring rule
             if (date && frequency !== 'none') {
@@ -5547,6 +6114,7 @@
                       if (dupOnSameDate.status !== 'done' && status === 'done') {
                         dupOnSameDate.status = 'done';
                         if (!dupOnSameDate.doneAt) dupOnSameDate.doneAt = new Date().toISOString();
+                        delete dupOnSameDate.missedAt;
                       }
                       state.tasks = state.tasks.filter(t => t.id !== task.id);
                       keepId = dupOnSameDate.id;
@@ -5593,6 +6161,7 @@
                 task.time = '';
                 task.status = 'todo';
                 delete task.doneAt;
+                delete task.missedAt;
                 delete task.rolledFrom;
                 delete task.rescheduledFrom;
               } else {
@@ -5633,9 +6202,15 @@
             navDate = targetDate;
             const inst = state.tasks.find(t => t.ruleId === newRule.id && t.date === targetDate);
             if (inst) {
-              if (pinned) inst.pinned = true;
               inst.status = status;
-              if (status === 'done') inst.doneAt = new Date().toISOString();
+              inst.pinned = status === 'missed' ? false : pinned;
+              if (status === 'done') {
+                inst.doneAt = new Date().toISOString();
+                delete inst.missedAt;
+              } else if (status === 'missed') {
+                inst.missedAt = new Date().toISOString();
+                delete inst.doneAt;
+              }
             }
             const freqLabel = frequency === 'custom' ? formatWeekdaysSummaryZH(normalizedWeekdays) : FREQ_LABELS[frequency];
             showToast(firstMatchDate && firstMatchDate !== date
@@ -5655,8 +6230,9 @@
               time,
               status,
               ...(stage ? { stage } : {}),
-              pinned,
+              pinned: status === 'missed' ? false : pinned,
               ...(status === 'done' ? { doneAt: new Date().toISOString() } : {}),
+              ...(status === 'missed' ? { missedAt: new Date().toISOString() } : {}),
               order: maxOrder + 1
             });
             showToast(date ? '任务已添加' : '已加入灵感池');
@@ -5950,8 +6526,16 @@
         showToast(`${targetWeek} 复盘已保存`);
       });
 
-      // Initial render
+      // Initial auto-miss check (once on load) & render
+      const startupAutoClosed = applyAutoMissPolicy(DEFAULT_TODAY);
       render();
+      if (startupAutoClosed.length) {
+        showToast(`已自动将 ${startupAutoClosed.length} 项长期逾期任务标记为未完成`, {
+          undoLabel: '撤销',
+          duration: 5000,
+          onUndo: () => restoreStatusSnapshot(startupAutoClosed)
+        });
+      }
     })();
   </script>
 </body>
