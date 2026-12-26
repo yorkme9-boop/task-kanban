@@ -3747,8 +3747,8 @@
             return d ? { date: d, label: '' } : null;
           });
 
-          // 5.12b M.D (dot separator: only treat as date when followed by whitespace, end, or punctuation to avoid 读1.5小时书 / 12.5万 / 3.2页)
-          tryDateRule(/(?<![\d./\-a-zA-Z第])(\d{1,2})\.(\d{1,2})(?=$|[\s,.;:!?()（）【】、，；。！？])/g, m => {
+          // 5.12b M.D (dot separator: allow 12.28开会 without space, but block decimals followed by digits/letters/Chinese measure words)
+          tryDateRule(/(?<![\d./\-a-zA-Z第])(\d{1,2})\.(\d{1,2})(?!(?:[\d.a-zA-Z%％]|小时|分钟|个月|公里|厘米|毫米|毫升|千克|公斤|万元|亿元|秒钟?|倍|次|页|斤|克|米|升|吨|万|亿|千|百|元(?!旦)|块|折|岁|度|号|版|章|节|期|步|条|项|款|件|套|张|本|篇|份|个|天(?!气)|分(?!享|析|配|发|组|类|歧|布|割|解)))/g, m => {
             const mo = Number(m[1]);
             const da = Number(m[2]);
             const d = rollNextYearIfFarPast(mo, da);
@@ -3808,17 +3808,37 @@
             if (isIgnored('time', rawSlice)) continue;
             const p1 = m[1] || impliedPeriod;
             const p2 = m[4] || p1;
-            const h1 = applyPeriodToHour(parseChineseNumber(m[2]), p1);
+            const h1Raw = parseChineseNumber(m[2]);
+            const h2Raw = parseChineseNumber(m[5]);
+            let h1;
+            let h2;
+            let ambiguous = false;
+            if (p1) {
+              h1 = applyPeriodToHour(h1Raw, p1);
+            } else if (h1Raw >= 1 && h1Raw <= 6) {
+              // Match standalone bare 1-6点 default-PM rule inside ranges (e.g. 3点到5点 -> 15:00–17:00)
+              h1 = h1Raw + 12;
+              ambiguous = true;
+            } else {
+              h1 = h1Raw;
+            }
+            if (p2) {
+              h2 = applyPeriodToHour(h2Raw, p2);
+            } else if (ambiguous && h2Raw >= 1 && h2Raw <= 11) {
+              h2 = h2Raw + 12;
+            } else {
+              h2 = h2Raw;
+            }
             const min1 = parseMinutePart(m[3]);
-            const h2 = applyPeriodToHour(parseChineseNumber(m[5]), p2);
             const min2 = parseMinutePart(m[6]);
             const s = formatHHMM(h1, min1);
             const e = formatHHMM(h2, min2);
             if (s && e) {
               time = s;
+              isAmbiguousTime = ambiguous;
               timeRange = { start: s, end: e };
               noteAppend = `⏱ ${s}–${e}`;
-              consumeRange(m.index, m.index + m[0].length, 'time', s, { range: timeRange });
+              consumeRange(m.index, m.index + m[0].length, 'time', s, { range: timeRange, ...(ambiguous ? { isAmbiguous: true } : {}) });
               return;
             }
           }
