@@ -2130,6 +2130,13 @@
         return `${y}-${m}-${d}`;
       }
 
+      function formatLocalYMD(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
       function addDaysYMD(ymd, deltaDays) {
         const { y, m, d } = parseYMD(ymd);
         const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
@@ -2891,7 +2898,9 @@
         if (!document.hidden) syncLiveToday();
       });
 
+      let stateDataVersion = 0;
       function persistState() {
+        stateDataVersion += 1;
         safeStorageSet(STORAGE_KEY, JSON.stringify(state));
       }
 
@@ -3206,7 +3215,8 @@
         const len = tasks.length;
         const firstId = len ? (tasks[0].id || '') : '';
         const lastId = len ? (tasks[len - 1].id || '') : '';
-        const key = `${len}|${firstId}|${lastId}|${categories.map(c => c.id).join(',')}`;
+        const ver = typeof stateDataVersion === 'number' ? stateDataVersion : 0;
+        const key = `${ver}|${len}|${firstId}|${lastId}|${categories.map(c => c.id).join(',')}`;
         if (key === ngramCacheKey) return ngramIndex;
 
         const nextIndex = new Map();
@@ -3324,6 +3334,7 @@
         let toBacklog = false;
         let time = '';
         let isDefaultTime = false;
+        let isAmbiguousTime = false;
         let timeRange = null;
         let noteAppend = '';
         let impliedPeriod = '';
@@ -3334,7 +3345,40 @@
         let weekdays = [];
         let endDate = '';
 
-        // Step 1: Explicit #tags and @category tags
+        // Step 1: Explicit #tags and @category tags (stop at known tag/category name so trailing text is preserved)
+        const builtinTagEntries = [
+          { key: '灵感池', kind: 'backlog' },
+          { key: 'backlog', kind: 'backlog' },
+          { key: '灵感', kind: 'backlog' },
+          { key: '每周末', kind: 'freq', value: 'weekends', days: [6, 7] },
+          { key: '工作日', kind: 'freq', value: 'weekdays', days: [1, 2, 3, 4, 5] },
+          { key: '每日', kind: 'freq', value: 'daily', days: [1, 2, 3, 4, 5, 6, 7] },
+          { key: '每天', kind: 'freq', value: 'daily', days: [1, 2, 3, 4, 5, 6, 7] },
+          { key: '周末', kind: 'freq', value: 'weekends', days: [6, 7] }
+        ];
+        const catPrefixCandidates = [];
+        for (const c of categories) {
+          if (c && c.name) {
+            catPrefixCandidates.push({ key: c.name.toLowerCase(), catId: c.id, name: c.name });
+          }
+        }
+        for (const [alias, id] of Object.entries(aliasMap)) {
+          const cat = categories.find(c => c.id === id);
+          if (cat) {
+            catPrefixCandidates.push({ key: alias.toLowerCase(), catId: cat.id, name: cat.name });
+          }
+        }
+        catPrefixCandidates.sort((a, b) => b.key.length - a.key.length);
+
+        const matchAsciiSafePrefix = (lowerTag, key) => {
+          if (!lowerTag.startsWith(key)) return false;
+          if (lowerTag.length === key.length) return true;
+          const lastChar = key[key.length - 1];
+          const nextChar = lowerTag[key.length];
+          if (/[a-z0-9]/.test(lastChar) && /[a-z0-9]/.test(nextChar)) return false;
+          return true;
+        };
+
         const tagRe = /([#@])([^\s#@]+)/g;
         let tm;
         const tagMatches = [];
@@ -3342,59 +3386,60 @@
           tagMatches.push({ index: tm.index, full: tm[0], prefix: tm[1], tag: tm[2] });
         }
         for (const item of tagMatches) {
-          const { index, full, prefix, tag } = item;
+          const { index, prefix, tag } = item;
           const lower = tag.toLowerCase();
-          const rawSlice = orig.slice(index, index + full.length);
+
+          // 1a. Check built-in #tags (exact or safe prefix)
+          let matchedBuiltin = null;
           if (prefix === '#') {
-            if (lower === '灵感' || lower === '灵感池' || lower === 'backlog') {
+            matchedBuiltin = builtinTagEntries.find(e => e.key === lower)
+              || builtinTagEntries.find(e => matchAsciiSafePrefix(lower, e.key));
+          }
+          // 1b. Check exact/longest category or alias prefix (so #AI项目 beats #AI, and #工作明天开会 only eats #工作)
+          const matchedCatExact = catPrefixCandidates.find(e => e.key === lower);
+          const matchedCatPrefix = matchedCatExact || catPrefixCandidates.find(e => matchAsciiSafePrefix(lower, e.key));
+
+          // Prefer exact match; otherwise pick the longest matched prefix between builtin and category
+          if (matchedBuiltin && (!matchedCatExact && (!matchedCatPrefix || matchedBuiltin.key.length >= matchedCatPrefix.key.length))) {
+            const consumeLen = 1 + matchedBuiltin.key.length;
+            const rawSlice = orig.slice(index, index + consumeLen);
+            if (matchedBuiltin.kind === 'backlog') {
               if (!isIgnored('backlog', rawSlice)) {
                 toBacklog = true;
                 date = '';
-                consumeRange(index, index + full.length, 'backlog', true);
+                consumeRange(index, index + consumeLen, 'backlog', true);
               }
-              continue;
-            }
-            if (lower === '每日' || lower === '每天') {
+            } else if (matchedBuiltin.kind === 'freq') {
               if (!isIgnored('freq', rawSlice)) {
-                frequency = 'daily';
-                weekdays = [1, 2, 3, 4, 5, 6, 7];
-                consumeRange(index, index + full.length, 'freq', 'daily');
+                frequency = matchedBuiltin.value;
+                weekdays = matchedBuiltin.days;
+                consumeRange(index, index + consumeLen, 'freq', matchedBuiltin.value, { weekdays: matchedBuiltin.days });
               }
-              continue;
-            }
-            if (lower === '工作日') {
-              if (!isIgnored('freq', rawSlice)) {
-                frequency = 'weekdays';
-                weekdays = [1, 2, 3, 4, 5];
-                consumeRange(index, index + full.length, 'freq', 'weekdays');
-              }
-              continue;
-            }
-            if (lower === '周末' || lower === '每周末') {
-              if (!isIgnored('freq', rawSlice)) {
-                frequency = 'weekends';
-                weekdays = [6, 7];
-                consumeRange(index, index + full.length, 'freq', 'weekends');
-              }
-              continue;
-            }
-          }
-          if (aliasMap[lower] && categories.some(c => c.id === aliasMap[lower])) {
-            if (!isIgnored('category', rawSlice)) {
-              categoryId = aliasMap[lower];
-              matchedCatName = getCategory(categoryId).name;
-              categorySource = 'tag';
-              consumeRange(index, index + full.length, 'category', categoryId, { source: 'tag' });
             }
             continue;
           }
-          const foundCat = categories.find(c => c.name.toLowerCase().includes(lower) || lower.includes(c.name.toLowerCase()));
-          if (foundCat) {
+
+          if (matchedCatPrefix) {
+            const consumeLen = 1 + matchedCatPrefix.key.length;
+            const rawSlice = orig.slice(index, index + consumeLen);
             if (!isIgnored('category', rawSlice)) {
-              categoryId = foundCat.id;
-              matchedCatName = foundCat.name;
+              categoryId = matchedCatPrefix.catId;
+              matchedCatName = matchedCatPrefix.name;
               categorySource = 'tag';
-              consumeRange(index, index + full.length, 'category', categoryId, { source: 'tag' });
+              consumeRange(index, index + consumeLen, 'category', categoryId, { source: 'tag' });
+            }
+            continue;
+          }
+
+          // 1c. Fallback: short tag is substring of a category name (never longer than category name, so cannot swallow trailing text)
+          const subCat = categories.find(c => c.name.toLowerCase().includes(lower));
+          if (subCat) {
+            const rawSlice = orig.slice(index, index + 1 + tag.length);
+            if (!isIgnored('category', rawSlice)) {
+              categoryId = subCat.id;
+              matchedCatName = subCat.name;
+              categorySource = 'tag';
+              consumeRange(index, index + 1 + tag.length, 'category', categoryId, { source: 'tag' });
             }
           }
         }
@@ -3459,8 +3504,8 @@
           hasPinnedToken = true;
           consumeRange(starIdx, starIdx + '⭐'.length, 'pinned', true);
         }
-        // D5: 重要 / 紧急 / 务必 mark focus ONLY, DO NOT delete from title
-        const importantRe = /(重要|紧急|务必)/g;
+        // D5: 重要 / 紧急 / 务必 mark focus ONLY, DO NOT delete from title (ignore negated forms like 不重要)
+        const importantRe = /(?<![不没非无])(重要|紧急|务必)/g;
         let im;
         while ((im = importantRe.exec(masked)) !== null) {
           const rawSlice = orig.slice(im.index, im.index + im[0].length);
@@ -3694,17 +3739,38 @@
             return d ? { date: d, label: '' } : null;
           });
 
-          // 5.12 M-D / M/D / M.D (strict boundary to avoid 12.5万, v1.2, decimals, etc.)
-          tryDateRule(/(?<![\d./\-a-zA-Z第])(\d{1,2})([-/.])(\d{1,2})(?![\d.万亿千百元块折%％kKwWmMgG倍岁米斤克度号a-zA-Z])/g, m => {
+          // 5.12a M-D / M/D (strict boundary to avoid v1/2, units, decimals, etc.)
+          tryDateRule(/(?<![\d./\-a-zA-Z第])(\d{1,2})([-/])(\d{1,2})(?![\d.万亿千百元块折%％kKwWmMgG倍岁米斤克度号a-zA-Z])/g, m => {
             const mo = Number(m[1]);
             const da = Number(m[3]);
             const d = rollNextYearIfFarPast(mo, da);
             return d ? { date: d, label: '' } : null;
           });
 
-          // 5.13 D号 / D日 (this month, next month if already past)
-          tryDateRule(/(?<![第\d月])(\d{1,2}|[一二两三四五六七八九十]{1,3})[号日]/g, m => {
+          // 5.12b M.D (dot separator: only treat as date when followed by whitespace, end, or punctuation to avoid 读1.5小时书 / 12.5万 / 3.2页)
+          tryDateRule(/(?<![\d./\-a-zA-Z第])(\d{1,2})\.(\d{1,2})(?=$|[\s,.;:!?()（）【】、，；。！？])/g, m => {
+            const mo = Number(m[1]);
+            const da = Number(m[2]);
+            const d = rollNextYearIfFarPast(mo, da);
+            return d ? { date: d, label: '' } : null;
+          });
+
+          // 5.13a D号 (block unit/location suffixes like 5号楼, 1号线, 3号门, 2号机, 8号窗)
+          tryDateRule(/(?<![第\d月])(\d{1,2}|[一二两三四五六七八九十]{1,3})号(?![楼线门床位房机窗厅院幢座单元层号口道街路室组队桌])/g, m => {
             const da = parseChineseNumber(m[1]);
+            if (!da || da < 1 || da > 31) return null;
+            let cand = makeValidYMD(todayInfo.y, todayInfo.m, da);
+            if (!cand || cand < today) {
+              const nm = todayInfo.m === 12 ? 1 : todayInfo.m + 1;
+              const ny = todayInfo.m === 12 ? todayInfo.y + 1 : todayInfo.y;
+              cand = makeValidYMD(ny, nm, da);
+            }
+            return cand ? { date: cand, label: '' } : null;
+          });
+
+          // 5.13b D日 (standalone without 月: Arabic digits only, so idioms like 一日三餐 are not matched)
+          tryDateRule(/(?<![第\d月])(\d{1,2})日/g, m => {
+            const da = Number(m[1]);
             if (!da || da < 1 || da > 31) return null;
             let cand = makeValidYMD(todayInfo.y, todayInfo.m, da);
             if (!cand || cand < today) {
@@ -3816,7 +3882,7 @@
 
         // 6.5 Standalone Chinese hour/min e.g. 3点 / 3点半 / 15点 / 3点15 / 3点一刻 / 3点三刻 / 3点15分 / 3时
         if (!time) {
-          const cnTimeRe = /(?<![a-zA-Z0-9.])(\d{1,2}|[一二两三四五六七八九十]{1,2})[点时](?:(半|一刻|三刻|([0-5]?\d)分?|钟))?/g;
+          const cnTimeRe = /(?<![a-zA-Z0-9.第])(\d{1,2}|[一二两三四五六七八九十]{1,2})[点时](?:(半|一刻|三刻|([0-5]?\d)分?|钟))?/g;
           let m;
           while ((m = cnTimeRe.exec(masked)) !== null) {
             const rawSlice = orig.slice(m.index, m.index + m[0].length);
@@ -3824,12 +3890,23 @@
             // Guard against Chinese "一点" meaning "a little" (e.g. 快一点完成 / 多喝一点水)
             if (m[1] === '一' && !m[2]) continue;
             const hRaw = parseChineseNumber(m[1]);
-            const h = applyPeriodToHour(hRaw, impliedPeriod);
+            let h;
+            let ambiguous = false;
+            if (impliedPeriod) {
+              h = applyPeriodToHour(hRaw, impliedPeriod);
+            } else if (hRaw >= 1 && hRaw <= 6) {
+              // Ambiguous bare 1-6点 without AM/PM period: default to afternoon (13:00-18:00) and flag for user review
+              h = hRaw + 12;
+              ambiguous = true;
+            } else {
+              h = hRaw;
+            }
             const min = m[2] === '钟' ? 0 : parseMinutePart(m[2]);
             const formatted = formatHHMM(h, min);
             if (formatted) {
               time = formatted;
-              consumeRange(m.index, m.index + m[0].length, 'time', formatted);
+              isAmbiguousTime = ambiguous;
+              consumeRange(m.index, m.index + m[0].length, 'time', formatted, ambiguous ? { isAmbiguous: true } : {});
               break;
             }
           }
@@ -3964,6 +4041,7 @@
           toBacklog,
           time,
           isDefaultTime,
+          isAmbiguousTime,
           timeRange,
           noteAppend,
           timePassed,
@@ -4232,7 +4310,7 @@
                   ? '未完成（已关闭）'
                   : (task.status === 'doing' ? '进行中' : '待办')));
         const missedDateText = isMissed && task.missedAt
-          ? formatMonthDayDot(formatYMDFromUTC(new Date(task.missedAt)))
+          ? formatMonthDayDot(formatLocalYMD(new Date(task.missedAt)))
           : '';
         const noteText = String(task.note || (rule && rule.note) || '').trim();
         const ruleEndSuffix = rule && rule.endDate ? ` · 至 ${formatMonthDayDot(rule.endDate)} 止` : '';
@@ -4796,7 +4874,7 @@
         }
 
         const timeChip = parsed.time
-          ? `<span class="kb-parse-tag${parsed.timePassed ? ' is-warn' : ''}">⏰ ${esc(parsed.time)}${parsed.isDefaultTime ? ` <span class="kb-parse-sub">(默认)</span>` : ''}${parsed.timePassed ? ` <span class="kb-parse-sub">⚠ 时间已过</span>` : ''}${renderRemoveBtn(timeSpan)}</span>`
+          ? `<span class="kb-parse-tag${(parsed.timePassed || parsed.isAmbiguousTime) ? ' is-warn' : ''}">⏰ ${esc(parsed.time)}${parsed.isDefaultTime ? ` <span class="kb-parse-sub">(默认)</span>` : ''}${parsed.isAmbiguousTime ? ` <span class="kb-parse-sub">⚠ 已按下午</span>` : ''}${parsed.timePassed ? ` <span class="kb-parse-sub">⚠ 时间已过</span>` : ''}${renderRemoveBtn(timeSpan)}</span>`
           : '';
 
         const noteRangeChip = parsed.noteAppend
@@ -4855,7 +4933,7 @@
                 ? `background:${cat.color};border-color:${cat.color};`
                 : `border-color:${cat.color}88;`;
               const missedTitle = isMissed && t.missedAt
-                ? `关闭于 ${formatMonthDayDot(formatYMDFromUTC(new Date(t.missedAt)))}`
+                ? `关闭于 ${formatMonthDayDot(formatLocalYMD(new Date(t.missedAt)))}`
                 : '未完成（已关闭）';
               const leftControlHtml = isMissed
                 ? `<button
@@ -6995,12 +7073,19 @@
         }
 
         let navDate = date;
+        let autoRestoredFromMissed = false;
 
         if (id) {
           const task = state.tasks.find(t => t.id === id);
           if (task) {
             const originalDate = task.date || '';
+            const originalStatus = task.status;
             const oldRule = getRuleForTask(task);
+            let effectiveStatus = status;
+            if (originalStatus === 'missed' && effectiveStatus === 'missed' && date && date !== originalDate && date >= DEFAULT_TODAY) {
+              effectiveStatus = 'todo';
+              autoRestoredFromMissed = true;
+            }
 
             task.title = rawTitle;
             if (note) task.note = note;
@@ -7009,18 +7094,18 @@
             task.goalId = goalId;
             task.date = date;
             task.time = time;
-            task.status = status;
-            task.pinned = status === 'missed' ? false : pinned;
+            task.status = effectiveStatus;
+            task.pinned = effectiveStatus === 'missed' ? false : pinned;
             if (date !== originalDate) {
               delete task.rolledFrom;
               delete task.rescheduledFrom;
             }
             if (stage) task.stage = stage;
             else delete task.stage;
-            if (status === 'done') {
+            if (effectiveStatus === 'done') {
               if (!task.doneAt) task.doneAt = new Date().toISOString();
               delete task.missedAt;
-            } else if (status === 'missed') {
+            } else if (effectiveStatus === 'missed') {
               if (!task.missedAt) task.missedAt = new Date().toISOString();
               delete task.doneAt;
             } else {
@@ -7156,7 +7241,7 @@
               }
             }
           }
-          showToast('任务已更新');
+          showToast(autoRestoredFromMissed ? '任务已更新并恢复为待办' : '任务已更新');
         } else {
           if (date && frequency !== 'none') {
             const normalizedWeekdays = getRuleWeekdays(frequency, customWeekdays);
