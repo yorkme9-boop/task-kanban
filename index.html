@@ -3426,6 +3426,7 @@
       let calSyncRetryTimer = null;
       let calSyncRetryCount = 0;
       let calSyncInFlight = false;
+      let calSyncPending = null;
       let calSyncPendingOnline = false;
 
       function cancelCalSyncTimers() {
@@ -3500,7 +3501,17 @@
           updateCalMetaState({ lastSyncError: '未设置写入密钥' });
           return { ok: false };
         }
-        if (calSyncInFlight) return { ok: false, busy: true };
+        if (calSyncInFlight) {
+          if (clearOnly) {
+            calSyncPending = { force: true, clearOnly: true };
+          } else if (!calSyncPending || !calSyncPending.clearOnly) {
+            calSyncPending = {
+              force: Boolean((calSyncPending && calSyncPending.force) || force),
+              clearOnly: false
+            };
+          }
+          return { ok: false, busy: true, queued: true };
+        }
 
         const payload = clearOnly
           ? { v: 1, tz: 'Asia/Shanghai', calName: '任务看板', events: [] }
@@ -3563,6 +3574,13 @@
         } finally {
           calSyncInFlight = false;
           refreshCalStatusUI();
+          if (calSyncPending) {
+            const nextReq = calSyncPending;
+            calSyncPending = null;
+            if (nextReq.clearOnly || getCalendarSettings().enabled) {
+              void performCalendarUpload(nextReq);
+            }
+          }
         }
       }
 
@@ -4286,7 +4304,7 @@
         }
 
         // Step 3b: Calendar sync / alert keywords (standalone or EOL only so "提醒客户付款" never triggers)
-        const preAlertRe = /提前\s*(\d+|[一二两三四五六七八九十半]+)\s*(分钟|分|小时)(?:提醒)?/g;
+        const preAlertRe = /提前\s*(\d+|[一二两三四五六七八九十半]+)\s*(分钟|分|小时)提醒/g;
         let pam;
         while ((pam = preAlertRe.exec(masked)) !== null) {
           const rawSlice = orig.slice(pam.index, pam.index + pam[0].length);
@@ -4309,9 +4327,9 @@
         }
         if (!calendarMode) {
           const calWordPatterns = [
-            { re: /(?:^|[\s,;])(不同步)(?=$|[\s,;!?])/g, mode: 'off' },
-            { re: /(?:^|[\s,;])(不提醒)(?=$|[\s,;!?])/g, mode: 'syncNoAlert' },
-            { re: /(?:^|[\s,;])(要提醒|提醒)(?=$|[\s,;!?])/g, mode: 'on' }
+            { re: /(?:^|[\s,;，；。！？])(不同步)(?=$|[\s,;!?，；。！？])/g, mode: 'off' },
+            { re: /(?:^|[\s,;，；。！？])(不提醒)(?=$|[\s,;!?，；。！？])/g, mode: 'syncNoAlert' },
+            { re: /(?:^|[\s,;，；。！？])(要提醒|提醒)(?=$|[\s,;!?，；。！？])/g, mode: 'on' }
           ];
           for (const cp of calWordPatterns) {
             let cm;
@@ -4823,7 +4841,10 @@
             inRemovedRun = false;
           }
         }
-        const title = rawTitle.replace(/\s+/g, ' ').trim();
+        let title = rawTitle.replace(/\s+/g, ' ').trim();
+        if (spans.length > 0) {
+          title = title.replace(/^[\s,;，；、]+|[\s,;，；、]+$/g, '').trim();
+        }
 
         // Step 9: Category inference (override > tag > name > keyword > history > default)
         if (overrideCategoryId && categories.some(c => c.id === overrideCategoryId)) {
@@ -7440,13 +7461,16 @@
             if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.tasks)) {
               throw new Error('Invalid format');
             }
+            const currentCalSettings = normalizeCalendarSyncSettings(getCalendarSettings());
+            const importedSettings = normalizeSettings(parsed.settings);
+            importedSettings.calendarSync = currentCalSettings;
             state = {
               categories: parsed.categories,
               goals: Array.isArray(parsed.goals) ? parsed.goals : [],
               tasks: parsed.tasks,
               recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
               weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {},
-              settings: normalizeSettings(parsed.settings)
+              settings: importedSettings
             };
             dedupeRecurringTasksInState(state);
             persistState();
@@ -8274,6 +8298,12 @@
                 oldRule.categoryId = categoryId;
                 oldRule.goalId = goalId;
                 oldRule.time = time;
+                if (getCalendarSettings().enabled) {
+                  if (calendarMode !== 'follow') oldRule.calendarMode = calendarMode;
+                  else delete oldRule.calendarMode;
+                  if (alertMinutes !== undefined) oldRule.alertMinutes = alertMinutes;
+                  else delete oldRule.alertMinutes;
+                }
                 oldRule.frequency = frequency;
                 oldRule.weekdays = normalizedWeekdays;
                 oldRule.startDate = (date === originalDate && oldRule.startDate && oldRule.startDate < date)
@@ -8308,6 +8338,12 @@
                         existingTarget.categoryId = categoryId;
                         existingTarget.goalId = goalId;
                         existingTarget.time = time;
+                        if (getCalendarSettings().enabled) {
+                          if (calendarMode !== 'follow') existingTarget.calendarMode = calendarMode;
+                          else delete existingTarget.calendarMode;
+                          if (alertMinutes !== undefined) existingTarget.alertMinutes = alertMinutes;
+                          else delete existingTarget.alertMinutes;
+                        }
                         if (pinned) existingTarget.pinned = true;
                         state.tasks = state.tasks.filter(t => t.id !== task.id);
                         keepId = existingTarget.id;
@@ -8333,6 +8369,12 @@
                       dupOnSameDate.categoryId = categoryId;
                       dupOnSameDate.goalId = goalId;
                       dupOnSameDate.time = time;
+                      if (getCalendarSettings().enabled) {
+                        if (calendarMode !== 'follow') dupOnSameDate.calendarMode = calendarMode;
+                        else delete dupOnSameDate.calendarMode;
+                        if (alertMinutes !== undefined) dupOnSameDate.alertMinutes = alertMinutes;
+                        else delete dupOnSameDate.alertMinutes;
+                      }
                       if (pinned) dupOnSameDate.pinned = true;
                       if (dupOnSameDate.status !== 'done' && status === 'done') {
                         dupOnSameDate.status = 'done';

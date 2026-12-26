@@ -196,13 +196,12 @@ export function escapeIcsText(str) {
 
 export function foldIcsLine(line) {
   const maxFirst = 75;
-  const maxCont = 74;
   if (encoder.encode(line).length <= maxFirst) return line;
 
   const chunks = [];
   let current = '';
   let currentBytes = 0;
-  let limit = maxFirst;
+  const limit = maxFirst;
 
   for (const ch of line) {
     const chBytes = encoder.encode(ch).length;
@@ -210,8 +209,6 @@ export function foldIcsLine(line) {
       chunks.push(current);
       current = ' ' + ch;
       currentBytes = 1 + chBytes;
-      limit = maxFirst; // 1 byte space + 74 bytes content = 75 bytes total
-      // Ensure we strictly respect maxCont for subsequent char additions:
       if (currentBytes > maxFirst) {
         chunks.push(current);
         current = '';
@@ -221,8 +218,6 @@ export function foldIcsLine(line) {
       current += ch;
       currentBytes += chBytes;
     }
-    // Keep unused variable check clean mentally: maxCont === maxFirst - 1
-    void maxCont;
   }
   if (current) chunks.push(current);
   return chunks.join('\r\n');
@@ -269,7 +264,7 @@ function formatDurationAbs(minutes) {
 }
 
 export function buildICS(feed) {
-  const tz = feed && feed.tz ? feed.tz : DEFAULT_TZ;
+  const tz = DEFAULT_TZ;
   const calName = feed && feed.calName ? feed.calName : DEFAULT_CAL_NAME;
   const stamp = formatIcsDateTimeUTC(feed && feed.updatedAt);
   const events = feed && Array.isArray(feed.events) ? feed.events : [];
@@ -285,7 +280,7 @@ export function buildICS(feed) {
     'REFRESH-INTERVAL;VALUE=DURATION:PT5M',
     'X-PUBLISHED-TTL:PT5M',
     'BEGIN:VTIMEZONE',
-    'TZID:Asia/Shanghai',
+    `TZID:${tz}`,
     'BEGIN:STANDARD',
     'TZOFFSETFROM:+0800',
     'TZOFFSETTO:+0800',
@@ -310,9 +305,9 @@ export function buildICS(feed) {
       lines.push(`DTSTART;VALUE=DATE:${compactDate(ev.date)}`);
       lines.push(`DTEND;VALUE=DATE:${compactDate(addDaysYMD(ev.date, 1))}`);
     } else {
-      lines.push(`DTSTART;TZID=Asia/Shanghai:${compactDateTime(ev.date, ev.start)}`);
+      lines.push(`DTSTART;TZID=${tz}:${compactDateTime(ev.date, ev.start)}`);
       const endDate = ev.end < ev.start ? addDaysYMD(ev.date, 1) : ev.date;
-      lines.push(`DTEND;TZID=Asia/Shanghai:${compactDateTime(endDate, ev.end)}`);
+      lines.push(`DTEND;TZID=${tz}:${compactDateTime(endDate, ev.end)}`);
     }
 
     if (typeof ev.note === 'string' && ev.note.trim().length > 0) {
@@ -444,12 +439,15 @@ export default {
         let readToken = existing && typeof existing.readToken === 'string' && TOKEN_RE.test(existing.readToken)
           ? existing.readToken
           : '';
-        if (!readToken) {
+        const isNewToken = !readToken;
+        if (isNewToken) {
           readToken = generateReadToken();
         }
         const storedFeed = { ...validated.feed, readToken };
         await env.CAL_FEEDS.put(feedKey, JSON.stringify(storedFeed));
-        await env.CAL_FEEDS.put(`token:${readToken}`, feedId);
+        if (isNewToken) {
+          await env.CAL_FEEDS.put(`token:${readToken}`, feedId);
+        }
 
         const urls = buildSubscriptionUrls(request.url, readToken);
         return jsonResponse(request, {
