@@ -6,4 +6,4 @@ compatibility_date = "2026-12-15"
 # 写入密钥必须通过 `wrangler secret put WRITE_KEY` 设置，严禁写入本文件。
 [[kv_namespaces]]
 binding = "CAL_FEEDS"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "22f6f04f630c44049f3ffe45392bb3f4"
