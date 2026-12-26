@@ -5,7 +5,7 @@ description: "项目级规则：写入规范、只读审查模式与分支预览
 # GEMINI.md 写入与维护规则
 
 ## 1. 写入边界（什么该写 / 什么不该写）
-- **只写长期稳定的项目约定**：仅记录跨会话有效的技术底座、架构红线与协作约定（如单文件 HTML 零外部依赖、`localStorage` 键 `task_kanban_state_v2` 向前兼容、macOS 单顶栏原生全屏布局）。
+- **只写长期稳定的项目约定**：仅记录跨会话有效的技术底座、架构红线与协作约定（如前端保持单文件 HTML 零外部依赖，后端仅限 `worker/` 下一个无 npm 运行时依赖的 Cloudflare Worker、密钥只用 `wrangler secret`；`localStorage` 键 `task_kanban_state_v2` 向前兼容、macOS 单顶栏原生全屏布局）。
 - **临时进度不写入本文件**：阶段性改动、完成度与待办统一写入 `docs/HANDOFF.md`，禁止把本文件当作开发日志。
 - **复杂操作拆分为 Skill**：多步骤手册或低频流程放入 `.agents/skills/<name>/SKILL.md` 按需加载，不堆砌在常驻上下文中。
 - **不重复全局规则**：跨项目隐私保护与高风险操作由全局 `~/.gemini/AGENTS.md` 托管，本文件仅补充项目特有约束。
