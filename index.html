@@ -4108,6 +4108,8 @@
         let frequency = 'none';
         let weekdays = [];
         let endDate = '';
+        let calendarMode = '';
+        let alertMinutes = null;
 
         // Step 1: Explicit #tags and @category tags (stop at known tag/category name so trailing text is preserved)
         const builtinTagEntries = [
@@ -4280,6 +4282,52 @@
               markSpanOnly(im.index, im.index + im[0].length, 'pinned', true, { keepInTitle: true });
             }
             break;
+          }
+        }
+
+        // Step 3b: Calendar sync / alert keywords (standalone or EOL only so "提醒客户付款" never triggers)
+        const preAlertRe = /提前\s*(\d+|[一二两三四五六七八九十半]+)\s*(分钟|分|小时)(?:提醒)?/g;
+        let pam;
+        while ((pam = preAlertRe.exec(masked)) !== null) {
+          const rawSlice = orig.slice(pam.index, pam.index + pam[0].length);
+          if (isIgnored('calendar', rawSlice)) continue;
+          const unit = pam[2];
+          let mins;
+          if (pam[1] === '半' && unit === '小时') {
+            mins = 30;
+          } else {
+            const n = parseChineseNumber(pam[1]);
+            if (!Number.isFinite(n) || n < 0) continue;
+            mins = unit === '小时' ? n * 60 : n;
+          }
+          if (mins <= 1440) {
+            calendarMode = 'on';
+            alertMinutes = Math.round(mins);
+            consumeRange(pam.index, pam.index + pam[0].length, 'calendar', 'on', { alertMinutes });
+            break;
+          }
+        }
+        if (!calendarMode) {
+          const calWordPatterns = [
+            { re: /(?:^|[\s,;])(不同步)(?=$|[\s,;!?])/g, mode: 'off' },
+            { re: /(?:^|[\s,;])(不提醒)(?=$|[\s,;!?])/g, mode: 'syncNoAlert' },
+            { re: /(?:^|[\s,;])(要提醒|提醒)(?=$|[\s,;!?])/g, mode: 'on' }
+          ];
+          for (const cp of calWordPatterns) {
+            let cm;
+            let matched = false;
+            while ((cm = cp.re.exec(masked)) !== null) {
+              const word = cm[1];
+              const wStart = cm.index + cm[0].indexOf(word);
+              const wEnd = wStart + word.length;
+              const rawSlice = orig.slice(wStart, wEnd);
+              if (isIgnored('calendar', rawSlice)) continue;
+              calendarMode = cp.mode;
+              consumeRange(wStart, wEnd, 'calendar', cp.mode);
+              matched = true;
+              break;
+            }
+            if (matched) break;
           }
         }
 
@@ -4834,6 +4882,8 @@
           frequency,
           weekdays,
           endDate,
+          calendarMode,
+          alertMinutes,
           spans
         };
       }
@@ -5480,6 +5530,8 @@
             weekdays: ruleWeekdays,
             startDate,
             ...(ruleEndDate ? { endDate: ruleEndDate } : {}),
+            ...(parsed.calendarMode ? { calendarMode: parsed.calendarMode } : {}),
+            ...(typeof parsed.alertMinutes === 'number' ? { alertMinutes: parsed.alertMinutes } : {}),
             active: true,
             skipDates: []
           };
@@ -5519,6 +5571,8 @@
           time: targetDate ? parsed.time : '',
           status: 'todo',
           ...(targetDate ? {} : { stage: 'idea' }),
+          ...(targetDate && parsed.calendarMode ? { calendarMode: parsed.calendarMode } : {}),
+          ...(targetDate && typeof parsed.alertMinutes === 'number' ? { alertMinutes: parsed.alertMinutes } : {}),
           pinned: parsed.pinned,
           order: maxOrder + 1
         });
@@ -5676,9 +5730,19 @@
           ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${esc(freqLabel)}${parsed.endDate ? ` <span class="kb-parse-sub">至 ${esc(formatMonthDayDot(parsed.endDate))}</span>` : ''}${renderRemoveBtn(freqSpan)}${endDateSpan && !freqSpan ? renderRemoveBtn(endDateSpan) : ''}</span>`
           : '';
 
+        const calSpan = findSpan('calendar');
         const pinBadge = parsed.pinned
           ? `<span class="kb-parse-tag" style="color:var(--kb-amber);">★ 重点${renderRemoveBtn(pinSpan)}</span>`
           : '';
+        let calBadge = '';
+        if (parsed.calendarMode === 'on') {
+          const minSuffix = typeof parsed.alertMinutes === 'number' ? ` · 提前${parsed.alertMinutes}分钟` : '';
+          calBadge = `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔔 提醒${esc(minSuffix)}${renderRemoveBtn(calSpan)}</span>`;
+        } else if (parsed.calendarMode === 'syncNoAlert') {
+          calBadge = `<span class="kb-parse-tag">📅 只同步不提醒${renderRemoveBtn(calSpan)}</span>`;
+        } else if (parsed.calendarMode === 'off') {
+          calBadge = `<span class="kb-parse-tag">🚫 不同步${renderRemoveBtn(calSpan)}</span>`;
+        }
 
         previewEl.innerHTML = `
           <span style="color:var(--kb-muted);">实时解析：</span>
@@ -5687,6 +5751,7 @@
           ${timeChip}
           ${noteRangeChip}
           ${freqBadge}
+          ${calBadge}
           ${pinBadge}
           <span class="kb-parse-tag">📝 ${esc(parsed.title || '（待补充标题）')}</span>
         `;
@@ -6338,7 +6403,8 @@
         const hasTime = Boolean(parsed.time);
         const hasPinned = Boolean(parsed.pinned);
         const hasFreq = parsed.frequency !== 'none';
-        const hasAny = hasCat || hasDate || hasTime || hasPinned || hasFreq || Boolean(parsed.endDate) || Boolean(parsed.noteAppend);
+        const hasCal = Boolean(parsed.calendarMode);
+        const hasAny = hasCat || hasDate || hasTime || hasPinned || hasFreq || hasCal || Boolean(parsed.endDate) || Boolean(parsed.noteAppend);
 
         const catSel = document.getElementById('taskCategorySelect');
         const dateInput = document.getElementById('taskDateInput');
@@ -6346,6 +6412,8 @@
         const pinnedInput = document.getElementById('taskPinnedInput');
         const recSel = document.getElementById('taskRecurrenceSelect');
         const endDateInput = document.getElementById('taskEndDateInput');
+        const calModeSel = document.getElementById('taskCalendarModeSelect');
+        const calAlertSel = document.getElementById('taskAlertMinutesSelect');
 
         if (!modalManualOverrides.categoryId) {
           if (hasCat) {
@@ -6406,6 +6474,13 @@
           }
         }
 
+        if (calModeSel && hasCal) {
+          calModeSel.value = parsed.calendarMode;
+          if (calAlertSel && typeof parsed.alertMinutes === 'number') {
+            calAlertSel.value = VALID_ALERT_MINUTES.has(parsed.alertMinutes) ? String(parsed.alertMinutes) : '';
+          }
+        }
+
         return { parsed, hasAny };
       }
 
@@ -6426,6 +6501,7 @@
           || Boolean(parsed.time)
           || Boolean(parsed.pinned)
           || parsed.frequency !== 'none'
+          || Boolean(parsed.calendarMode)
           || Boolean(parsed.noteAppend);
 
         if (!hasAny) {
@@ -6446,6 +6522,14 @@
           ? formatWeekdaysSummaryZH(getCheckedCustomWeekdays())
           : (FREQ_LABELS[effFreq] || '周期');
         const showDateTag = !effDate || parsed.toBacklog || parsed.hasDateToken || modalManualOverrides.date;
+        let calHintTag = '';
+        if (parsed.calendarMode === 'on') {
+          calHintTag = `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔔 提醒${typeof parsed.alertMinutes === 'number' ? ` · 提前${parsed.alertMinutes}分钟` : ''}</span>`;
+        } else if (parsed.calendarMode === 'syncNoAlert') {
+          calHintTag = `<span class="kb-parse-tag">📅 只同步不提醒</span>`;
+        } else if (parsed.calendarMode === 'off') {
+          calHintTag = `<span class="kb-parse-tag">🚫 不同步</span>`;
+        }
 
         const tags = [
           `<span class="kb-parse-tag">${esc(effCat.name)}${isInferredCat ? ' <span class="kb-parse-sub">(推断)</span>' : ''}</span>`,
@@ -6455,6 +6539,7 @@
           effDate ? `<span class="kb-parse-tag${parsed.timePassed && !modalManualOverrides.time ? ' is-warn' : ''}">${effTime ? esc(effTime) : '全天'}</span>` : '',
           parsed.noteAppend ? `<span class="kb-parse-tag">${esc(parsed.noteAppend)}</span>` : '',
           effFreq !== 'none' ? `<span class="kb-parse-tag" style="color:var(--kb-blue);">🔁 ${esc(freqLabel)}</span>` : '',
+          calHintTag,
           effPinned ? `<span class="kb-parse-tag">★ 重点</span>` : '',
           `<span class="kb-parse-tag">${esc(parsed.title || val.trim())}</span>`
         ].filter(Boolean).join('');
