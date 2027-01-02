@@ -2,6 +2,9 @@
 // Zero external runtime dependencies. Pure ES Module.
 
 const MAX_BODY_BYTES = 256 * 1024;
+const MAX_STATE_BODY_BYTES = 1536 * 1024; // ~1.5 MB for full kanban state JSON
+const MAX_SNAPSHOTS = 20;
+const KANBAN_DO_NAME = 'default';
 const MAX_EVENTS = 2000;
 const MAX_TITLE_LEN = 200;
 const MAX_NOTE_LEN = 2000;
@@ -352,6 +355,389 @@ async function readBoundedText(request, maxBytes) {
   }
 }
 
+// ---------------- Cloud State Sync Validation & Durable Object ----------------
+function isPlainObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
+function validateEntityArray(arr, name, { requireName = false } = {}) {
+  if (!Array.isArray(arr)) {
+    return { ok: false, error: `${name} must be an array` };
+  }
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    if (!isPlainObject(item)) {
+      return { ok: false, error: `${name}[${i}] must be an object` };
+    }
+    if (typeof item.id !== 'string' || !item.id.trim() || item.id.length > 160) {
+      return { ok: false, error: `${name}[${i}].id is invalid` };
+    }
+    if (requireName && typeof item.name !== 'string') {
+      return { ok: false, error: `${name}[${i}].name is invalid` };
+    }
+  }
+  return { ok: true };
+}
+
+function normalizeTombstoneGroup(raw) {
+  const out = Object.create(null);
+  if (!isPlainObject(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (typeof k !== 'string' || !k || k.length > 160) continue;
+    if (typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v))) {
+      out[k] = v;
+    }
+  }
+  return { ...out };
+}
+
+export function validateKanbanState(rawState) {
+  if (!isPlainObject(rawState)) {
+    return { ok: false, error: 'state must be an object' };
+  }
+  const catCheck = validateEntityArray(rawState.categories, 'state.categories', { requireName: true });
+  if (!catCheck.ok) return catCheck;
+  const taskCheck = validateEntityArray(rawState.tasks, 'state.tasks');
+  if (!taskCheck.ok) return taskCheck;
+
+  const goals = rawState.goals === undefined ? [] : rawState.goals;
+  const goalCheck = validateEntityArray(goals, 'state.goals');
+  if (!goalCheck.ok) return goalCheck;
+
+  const recurringRules = rawState.recurringRules === undefined ? [] : rawState.recurringRules;
+  const ruleCheck = validateEntityArray(recurringRules, 'state.recurringRules');
+  if (!ruleCheck.ok) return ruleCheck;
+
+  if (rawState.weeklyReviews !== undefined && !isPlainObject(rawState.weeklyReviews)) {
+    return { ok: false, error: 'state.weeklyReviews must be an object' };
+  }
+  if (rawState.settings !== undefined && !isPlainObject(rawState.settings)) {
+    return { ok: false, error: 'state.settings must be an object' };
+  }
+  if (rawState.tombstones !== undefined && !isPlainObject(rawState.tombstones)) {
+    return { ok: false, error: 'state.tombstones must be an object' };
+  }
+
+  const rawTomb = isPlainObject(rawState.tombstones) ? rawState.tombstones : {};
+  const normalized = {
+    categories: rawState.categories,
+    goals,
+    tasks: rawState.tasks,
+    recurringRules,
+    weeklyReviews: rawState.weeklyReviews || {},
+    settings: rawState.settings || {},
+    tombstones: {
+      tasks: normalizeTombstoneGroup(rawTomb.tasks),
+      recurringRules: normalizeTombstoneGroup(rawTomb.recurringRules),
+      categories: normalizeTombstoneGroup(rawTomb.categories),
+      goals: normalizeTombstoneGroup(rawTomb.goals)
+    }
+  };
+
+  let stateJson;
+  try {
+    stateJson = JSON.stringify(normalized);
+  } catch {
+    return { ok: false, error: 'state is not serializable' };
+  }
+  if (encoder.encode(stateJson).byteLength > MAX_STATE_BODY_BYTES) {
+    return { ok: false, status: 413, error: 'State payload too large' };
+  }
+
+  return { ok: true, state: normalized, stateJson };
+}
+
+function doJson(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+  });
+}
+
+export class KanbanStore {
+  constructor(state) {
+    this.ctx = state;
+    this.sql = state.storage.sql;
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.ensureSchema();
+    });
+  }
+
+  ensureSchema() {
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS current_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        version INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        state_json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS snapshots (
+        version INTEGER PRIMARY KEY,
+        updated_at TEXT NOT NULL,
+        state_json TEXT NOT NULL,
+        saved_at TEXT NOT NULL
+      );
+    `);
+  }
+
+  getCurrentRow() {
+    const rows = this.sql
+      .exec('SELECT version, updated_at, state_json FROM current_state WHERE id = 1')
+      .toArray();
+    return rows.length ? rows[0] : null;
+  }
+
+  pruneSnapshots() {
+    this.sql.exec(
+      `DELETE FROM snapshots
+       WHERE version NOT IN (
+         SELECT version FROM snapshots ORDER BY version DESC LIMIT ?
+       )`,
+      MAX_SNAPSHOTS
+    );
+  }
+
+  saveSnapshot(version, updatedAt, stateJson, savedAt) {
+    this.sql.exec(
+      'INSERT OR REPLACE INTO snapshots (version, updated_at, state_json, saved_at) VALUES (?, ?, ?, ?)',
+      version,
+      updatedAt,
+      stateJson,
+      savedAt
+    );
+    this.pruneSnapshots();
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const { pathname, searchParams } = url;
+    const method = request.method.toUpperCase();
+
+    if (pathname === '/state' && method === 'GET') {
+      const row = this.getCurrentRow();
+      const versionOnly = searchParams.get('versionOnly') === '1';
+      if (!row) {
+        return doJson(versionOnly
+          ? { ok: true, version: 0, updatedAt: '' }
+          : { ok: true, version: 0, updatedAt: '', state: null });
+      }
+      if (versionOnly) {
+        return doJson({ ok: true, version: row.version, updatedAt: row.updated_at });
+      }
+      let parsedState = null;
+      try { parsedState = JSON.parse(row.state_json); } catch { parsedState = null; }
+      return doJson({
+        ok: true,
+        version: row.version,
+        updatedAt: row.updated_at,
+        state: parsedState
+      });
+    }
+
+    if (pathname === '/state' && method === 'PUT') {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return doJson({ ok: false, error: 'Invalid JSON' }, 400);
+      }
+      const { baseVersion, stateJson } = body || {};
+      if (!Number.isInteger(baseVersion) || baseVersion < 0 || typeof stateJson !== 'string') {
+        return doJson({ ok: false, error: 'Invalid write payload' }, 400);
+      }
+      const nowIso = new Date().toISOString();
+      const result = this.ctx.storage.transactionSync(() => {
+        const cur = this.getCurrentRow();
+        const curVersion = cur ? cur.version : 0;
+        const curUpdatedAt = cur ? cur.updated_at : '';
+        if (baseVersion !== curVersion) {
+          let curState = null;
+          if (cur) {
+            try { curState = JSON.parse(cur.state_json); } catch { curState = null; }
+          }
+          return {
+            status: 409,
+            data: {
+              ok: false,
+              error: 'Version conflict',
+              version: curVersion,
+              updatedAt: curUpdatedAt,
+              state: curState
+            }
+          };
+        }
+        if (cur && curVersion > 0) {
+          this.saveSnapshot(curVersion, curUpdatedAt, cur.state_json, nowIso);
+        }
+        const nextVersion = curVersion + 1;
+        this.sql.exec(
+          `INSERT INTO current_state (id, version, updated_at, state_json)
+           VALUES (1, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             version = excluded.version,
+             updated_at = excluded.updated_at,
+             state_json = excluded.state_json`,
+          nextVersion,
+          nowIso,
+          stateJson
+        );
+        return {
+          status: 200,
+          data: { ok: true, version: nextVersion, updatedAt: nowIso }
+        };
+      });
+      return doJson(result.data, result.status);
+    }
+
+    if (pathname === '/state/snapshots' && method === 'GET') {
+      const cur = this.getCurrentRow();
+      const rows = this.sql
+        .exec(
+          `SELECT version, updated_at, saved_at, LENGTH(CAST(state_json AS BLOB)) AS size_bytes
+           FROM snapshots
+           ORDER BY version DESC`
+        )
+        .toArray();
+      return doJson({
+        ok: true,
+        currentVersion: cur ? cur.version : 0,
+        snapshots: rows.map(r => ({
+          version: r.version,
+          updatedAt: r.updated_at,
+          savedAt: r.saved_at,
+          sizeBytes: r.size_bytes
+        }))
+      });
+    }
+
+    const restoreMatch = /^\/state\/restore\/(\d+)$/.exec(pathname);
+    if (restoreMatch && method === 'POST') {
+      const targetVersion = Number(restoreMatch[1]);
+      if (!Number.isSafeInteger(targetVersion) || targetVersion < 1) {
+        return doJson({ ok: false, error: 'Invalid snapshot version' }, 400);
+      }
+      const nowIso = new Date().toISOString();
+      const result = this.ctx.storage.transactionSync(() => {
+        const snapRows = this.sql
+          .exec('SELECT version, updated_at, state_json FROM snapshots WHERE version = ?', targetVersion)
+          .toArray();
+        if (!snapRows.length) {
+          return { status: 404, data: { ok: false, error: 'Snapshot not found' } };
+        }
+        const snap = snapRows[0];
+        const cur = this.getCurrentRow();
+        const curVersion = cur ? cur.version : 0;
+        if (cur && curVersion > 0) {
+          this.saveSnapshot(curVersion, cur.updated_at, cur.state_json, nowIso);
+        }
+        const nextVersion = curVersion + 1;
+        this.sql.exec(
+          `INSERT INTO current_state (id, version, updated_at, state_json)
+           VALUES (1, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             version = excluded.version,
+             updated_at = excluded.updated_at,
+             state_json = excluded.state_json`,
+          nextVersion,
+          nowIso,
+          snap.state_json
+        );
+        let restoredState = null;
+        try { restoredState = JSON.parse(snap.state_json); } catch { restoredState = null; }
+        return {
+          status: 200,
+          data: {
+            ok: true,
+            version: nextVersion,
+            restoredFrom: targetVersion,
+            updatedAt: nowIso,
+            state: restoredState
+          }
+        };
+      });
+      return doJson(result.data, result.status);
+    }
+
+    return doJson({ ok: false, error: 'Not Found' }, 404);
+  }
+}
+
+async function handleStateApi(request, env, pathname, method, url) {
+  const auth = checkWriteAuth(request, env);
+  if (!auth.ok) {
+    return jsonResponse(request, { ok: false, error: auth.error }, auth.status);
+  }
+  if (!env || !env.KANBAN_STORE) {
+    return jsonResponse(request, { ok: false, error: 'KANBAN_STORE binding not configured' }, 500);
+  }
+
+  const stub = env.KANBAN_STORE.get(env.KANBAN_STORE.idFromName(KANBAN_DO_NAME));
+
+  try {
+    if (pathname === '/api/state' && method === 'GET') {
+      const versionOnly = url.searchParams.get('versionOnly') === '1' ? '?versionOnly=1' : '';
+      const res = await stub.fetch(`https://do/state${versionOnly}`, { method: 'GET' });
+      const data = await res.json();
+      return jsonResponse(request, data, res.status);
+    }
+
+    if (pathname === '/api/state' && method === 'PUT') {
+      const bodyRes = await readBoundedText(request, MAX_STATE_BODY_BYTES);
+      if (!bodyRes.ok) {
+        const status = bodyRes.error === 'Invalid UTF-8 body' ? 400 : 413;
+        return jsonResponse(request, { ok: false, error: bodyRes.error }, status);
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(bodyRes.text);
+      } catch {
+        return jsonResponse(request, { ok: false, error: 'Invalid JSON' }, 400);
+      }
+      if (!isPlainObject(parsed)) {
+        return jsonResponse(request, { ok: false, error: 'Invalid request body' }, 400);
+      }
+      if (typeof parsed.baseVersion !== 'number' || !Number.isSafeInteger(parsed.baseVersion) || parsed.baseVersion < 0) {
+        return jsonResponse(request, { ok: false, error: 'baseVersion must be a non-negative integer' }, 400);
+      }
+      const validated = validateKanbanState(parsed.state);
+      if (!validated.ok) {
+        return jsonResponse(request, { ok: false, error: validated.error }, validated.status || 400);
+      }
+      const res = await stub.fetch('https://do/state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          baseVersion: parsed.baseVersion,
+          stateJson: validated.stateJson
+        })
+      });
+      const data = await res.json();
+      return jsonResponse(request, data, res.status);
+    }
+
+    if (pathname === '/api/state/snapshots' && method === 'GET') {
+      const res = await stub.fetch('https://do/state/snapshots', { method: 'GET' });
+      const data = await res.json();
+      return jsonResponse(request, data, res.status);
+    }
+
+    const restoreMatch = /^\/api\/state\/restore\/([^/]+)$/.exec(pathname);
+    if (restoreMatch && method === 'POST') {
+      if (!/^\d+$/.test(restoreMatch[1]) || Number(restoreMatch[1]) < 1) {
+        return jsonResponse(request, { ok: false, error: 'Invalid snapshot version' }, 400);
+      }
+      const res = await stub.fetch(`https://do/state/restore/${restoreMatch[1]}`, { method: 'POST' });
+      const data = await res.json();
+      return jsonResponse(request, data, res.status);
+    }
+
+    return jsonResponse(request, { ok: false, error: 'Method Not Allowed' }, 405);
+  } catch {
+    return jsonResponse(request, { ok: false, error: 'State store error' }, 500);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -361,6 +747,18 @@ export default {
     // CORS preflight for /api/*
     if (pathname.startsWith('/api/') && method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
+    }
+
+    // Authenticated Cloud State Sync routes: /api/state*
+    if (pathname === '/api/state' || pathname.startsWith('/api/state/')) {
+      if (
+        pathname === '/api/state'
+        || pathname === '/api/state/snapshots'
+        || /^\/api\/state\/restore\/[^/]+$/.test(pathname)
+      ) {
+        return handleStateApi(request, env, pathname, method, url);
+      }
+      return jsonResponse(request, { ok: false, error: 'Not Found' }, 404);
     }
 
     // Public ICS subscription endpoint: GET /cal/:readToken.ics

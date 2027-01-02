@@ -1,47 +1,75 @@
-# task-kanban 日历订阅 Worker
+# task-kanban 云端同步与日历订阅 Worker
 
-将任务看板（`index.html`）选中的任务单向同步到 macOS 日历（ICS 订阅），**零 npm 运行时依赖**。
+同一个 Cloudflare Worker 提供两项能力（**零 npm 运行时依赖**）：
+1. **云端数据同步**（SQLite Durable Object `KANBAN_STORE` / 类 `KanbanStore`，强一致存储整份看板状态与最近 20 份历史快照）。
+2. **macOS 日历单向订阅**（KV `CAL_FEEDS`，输出 RFC 5545 `.ics`）。
 
 ## 1. 接口说明
+
+### 云端数据同步（均需 `Authorization: Bearer <WRITE_KEY>`）
+- `GET /api/state`：返回 `{ ok, version, updatedAt, state }`（无数据时 `version: 0, state: null`）；支持 `?versionOnly=1` 轻量轮询（仅返回 `{ ok, version, updatedAt }`）。
+- `PUT /api/state`：请求体 `{ baseVersion, state }`（上限约 1.5 MB，基本结构校验）。`baseVersion` 等于当前版本时写入并将 `version + 1`，写入前自动将旧版本存入快照表（保留最近 20 份）；否则返回 `409` 及当前 `{ version, updatedAt, state }` 供前端合并重试。
+- `GET /api/state/snapshots`：返回 `{ ok, currentVersion, snapshots: [{ version, updatedAt, savedAt, sizeBytes }] }`（按版本倒序）。
+- `POST /api/state/restore/:version`：将指定快照恢复为新版本（`currentVersion + 1`，当前版本也会先备份进快照表），返回 `{ ok, version, restoredFrom, updatedAt, state }`。
+
+### 日历 ICS 订阅（保持向后兼容）
 - `PUT /api/feed/:feedId`（`Authorization: Bearer <WRITE_KEY>`）：覆盖写入精简任务事件（body ≤ 256 KB，events ≤ 2000 条），首次写入自动生成随机 `readToken` 并返回订阅地址。
 - `POST /api/feed/:feedId/rotate`（`Authorization: Bearer <WRITE_KEY>`）：轮换 `readToken`，删除旧令牌映射并返回新订阅地址。
 - `GET /api/feed/:feedId/status`（`Authorization: Bearer <WRITE_KEY>`）：返回 `{ exists, updatedAt, count, readToken, icsUrl, webcalUrl }`。
 - `GET /cal/:readToken.ics`（无需 Bearer，令牌即凭证）：返回 RFC 5545 `text/calendar; charset=utf-8`（`Cache-Control: no-cache`）。
 
-## 2. 首次部署步骤（由用户本人执行）
+### CORS 白名单
+允许 `https://task-kanban-8ey.pages.dev`、分支预览域名 `https://<slug>.task-kanban-8ey.pages.dev` 及本地 `http://localhost` / `http://127.0.0.1`。
+
+## 2. 预览环境部署（`[env.preview]`，不碰正式数据）
+`wrangler.toml` 已配置 `[env.preview]`（名称 `task-kanban-cal-sync-preview`），使用独立的 Durable Object 命名空间。
+
+> 注意：预览环境的 `CAL_FEEDS` KV 暂复用正式 KV id（仅云端同步完全隔离）。若需在预览环境测试 ICS 写入，请先执行 `npx wrangler kv namespace create CAL_FEEDS --env preview` 并替换 `wrangler.toml` 中 `[[env.preview.kv_namespaces]]` 的 `id`。
+
+```bash
+cd worker
+# 1. 为预览环境单独设置 WRITE_KEY（切勿写入代码或 git）
+npx wrangler secret put WRITE_KEY --env preview
+
+# 2. 部署预览 Worker（含 SQLite Durable Object v1 迁移）
+npx wrangler deploy --env preview
+```
+
+## 3. 正式环境部署步骤（验收通过后由用户本人执行）
 > 提示：`wrangler` 仅作为部署工具使用，不写入项目运行时依赖。
 
-1. **创建 KV 命名空间**
+1. **确认 KV 命名空间**（已创建则跳过）
    ```bash
    cd worker
    npx wrangler kv namespace create CAL_FEEDS
    ```
    将输出的 `id` 填入 `worker/wrangler.toml` 的 `[[kv_namespaces]]` → `id` 字段（KV id 非密钥）。
 
-2. **设置写入密钥（切勿写入代码或 git）**
+2. **设置写入密钥（已设置可跳过，切勿写入代码或 git）**
    ```bash
    # 生成高强度随机密钥示例：openssl rand -base64 32
    npx wrangler secret put WRITE_KEY
    ```
-   在终端交互提示中粘贴密钥，并在看板「⚙️ 设置 → 📅 日历同步」填入同一密钥（仅保存在浏览器本地 `localStorage['task_kanban_cal_write_key']`，不会随备份导出）。
+   在终端交互提示中粘贴密钥，并在看板「⚙️ 设置 → ☁️ 云端同步」（或「📅 日历同步」）填入同一密钥（仅保存在浏览器本地 `localStorage['task_kanban_cal_write_key']`，不会随备份导出）。
 
-3. **部署 Worker**
+3. **部署正式 Worker（首次含 DO 迁移 `v1`）**
    ```bash
    npx wrangler deploy
    ```
    记下返回的 `https://task-kanban-cal-sync.<your-subdomain>.workers.dev` 地址，填入看板设置页。
 
-## 3. 本地调试
-在 `worker/` 目录新建 `.dev.vars`（已加入 `.gitignore`，严禁提交）：
+## 4. 本地调试
+在 `worker/` 目录新建临时 `.dev.vars`（已加入 `.gitignore`，严禁提交，测完可删）：
 ```env
 WRITE_KEY=your-local-dev-key
 ```
-然后执行：
+或直接通过命令行传入一次性测试值：
 ```bash
-npx wrangler dev
+npx wrangler dev --local --var WRITE_KEY:your-local-dev-key
 ```
+调试预览环境加 `--env preview`。
 
-## 4. macOS 日历订阅步骤
+## 5. macOS 日历订阅步骤
 1. 打开「日历」→ 菜单栏「文件」→「新建日历订阅」。
 2. 粘贴看板设置页生成的 `webcal://.../cal/<token>.ics` 链接。
 3. **位置**选「**我的 Mac**」（不经 iCloud）。
