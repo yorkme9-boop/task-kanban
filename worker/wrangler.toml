@@ -1,0 +1,9 @@
+name = "task-kanban-cal-sync"
+main = "src/index.js"
+compatibility_date = "2026-12-15"
+
+# 部署前请在 Cloudflare 创建 KV 命名空间并替换下方 id（KV id 非密钥）。
+# 写入密钥必须通过 `wrangler secret put WRITE_KEY` 设置，严禁写入本文件。
+[[kv_namespaces]]
+binding = "CAL_FEEDS"
+id = "22f6f04f630c44049f3ffe45392bb3f4"

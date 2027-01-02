@@ -2,9 +2,11 @@
 
 ## 1. 变更文件与线上地址
 - `index.html`：单文件任务看板源码（零外部依赖，`localStorage` 键 `task_kanban_state_v2`）
+- `worker/src/index.js`、`worker/wrangler.toml`、`worker/README.md`：日历订阅 Cloudflare Worker（零 npm 运行时依赖，绑定 KV `CAL_FEEDS`，密钥仅通过 `WRITE_KEY` Secret 配置）
 - `manifest.webmanifest`、`apple-touch-icon.png`、`icon-192.png`、`icon-512.png`、`favicon-32.png`：macOS 程序坞 Web App 专属高清图标（方案 1：极简打卡蓝）与独立窗口配置（`display: standalone`）
 - `docs/HANDOFF.md`：项目进度与交接记录
 - Cloudflare Pages（主力正式环境）：https://task-kanban-8ey.pages.dev/
+- Cloudflare Worker（日历订阅后端）：https://task-kanban-cal-sync.yorkme9.workers.dev
 - GitHub 仓库（`yorkme9-boop/task-kanban`）：https://github.com/yorkme9-boop/task-kanban
 - GitHub Pages（需代理 `github.io`）：https://yorkme9-boop.github.io/task-kanban/
 
@@ -30,6 +32,11 @@
   - 分类推断优先级：`覆盖 > #/@标签（精确/最长前缀防吞句尾）> 分类名前缀 > 内置关键词词典（工作/学习/生活）> 历史 2-gram（stateDataVersion 驱动缓存失效）> 当前筛选/默认`。
   - 预览 chip 支持 `×` 忽略片段回归标题、点击分类 chip 直接切换覆盖、相对日期/已过警示，全部渲染文本经 `esc()` 转义，`Esc` 一键清空。
   - 已修复 `tagRe` 贪婪吞句尾、`1.5小时` / `5号楼` / `一日三餐` / `第3点` 等边界误判；一次性规划文档 `docs/PLAN.md` 已在合并上线后移除。
+- **看板 → macOS 日历单向同步与通知提醒**：
+  - **Worker 订阅服务（`worker/`）**：纯 ES Module 零 npm 依赖，绑定 `CAL_FEEDS` KV（ID `22f6f04f630c44049f3ffe45392bb3f4`）与 `WRITE_KEY` Secret；支持 `PUT /api/feed/:feedId`、`POST /api/feed/:feedId/rotate`、`GET /api/feed/:feedId/status`、`GET /cal/:readToken.ics`；常量时间密钥校验、白名单 CORS、仅新 token 写入映射（常规更新仅 1 次 KV 写入）、统一 `Asia/Shanghai` 时区与 RFC 5545 折行/转义/VALARM 序列化。
+  - **前端同步与权限隔离**：新增可选配置 `state.settings.calendarSync` 及任务/规则字段 `calendarMode` / `alertMinutes`（旧备份零迁移兼容，导入备份时保留当前日历同步配置不冲掉）；写入密钥仅存于独立键 `localStorage['task_kanban_cal_write_key']` 且不随备份导出；支持类别勾选 + 单任务/周期规则覆盖、`-7d ~ +60d` 周期展开与稳定 UID、`⏱` 时段结束时间提取、全天事件 `VALUE=DATE` + 当天定时提醒、已完成保留 `✓ ` 且去提醒、`missed`/灵感池自动移除、备注默认不上传；防抖 3s 上传、上传中修改排队补传、指数退避重试（400/401/403 不重试）、关闭时清空远端日历，以及今日任务 Web Notification 兜底（`sessionStorage` 去重）。
+  - **快速新建日历关键词**：支持 `提醒 / 要提醒 / 不提醒 / 不同步 / 提前N分钟(或小时/半小时)提醒` 解析（必须以「提醒」结尾避免误伤 `提前2小时到场`；兼容全角标点分隔并清理残留标点；不误触发 `提醒客户付款`），支持预览 chip 一键忽略与弹窗表单同步。
+  - 一次性规划文档 `docs/PLAN.md` 已在实测通过并合并上线后移除。
 
 ## 3. 下一步计划
 - **离线缓存支持**：按需补充轻量 Service Worker，实现断网状态下秒开与离线读写。
