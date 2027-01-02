@@ -2462,14 +2462,14 @@
           <details id="cloudSnapshotsDetails" class="kb-cal-details">
             <summary>历史版本快照（最近 20 份，可回滚）</summary>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap;">
-              <span id="cloudSnapshotsHint" style="font-size:11.5px;color:var(--kb-muted);">每次云端写入前自动保留旧版本。</span>
+              <span id="cloudSnapshotsHint" style="font-size:11.5px;color:var(--kb-muted);">距上次快照 ≥10 分钟、任务减少 ≥5 条或 ≥20%、或恢复前自动保存。</span>
               <button id="cloudRefreshSnapshotsBtn" class="kb-btn kb-btn-sm" type="button">刷新列表</button>
             </div>
             <div id="cloudSnapshotList" class="kb-snapshot-list"></div>
           </details>
 
           <div style="font-size:11.5px;color:var(--kb-muted);line-height:1.5;">
-            首次开启时会让你明确选择「以本机为准上传」或「用云端覆盖本机」。注意：iPhone 主屏幕网页与 Safari 的本地存储相互隔离，请在主屏幕打开的看板中重新填入一次密钥。
+            首次开启时会让你明确选择「本机优先合并上传」或「用云端数据覆盖本机」。注意：iPhone 主屏幕网页与 Safari 的本地存储相互隔离，请在主屏幕打开的看板中重新填入一次密钥。
           </div>
         </section>
 
@@ -2607,8 +2607,8 @@
       <div id="cloudInitSummary" class="kb-review-snapshot" style="font-size:12.5px;color:var(--kb-text-secondary);line-height:1.5;"></div>
       <div class="kb-cloud-choice-grid">
         <button id="cloudInitUploadBtn" class="kb-cloud-choice-btn is-primary" type="button">
-          <strong>⬆️ 以本机数据为准上传</strong>
-          <span>将当前设备的数据上传到云端（若云端已有旧数据，Worker 会自动保留旧版本快照）。</span>
+          <strong>⬆️ 本机优先合并上传（云端独有的内容会保留）</strong>
+          <span>冲突条目以本机为准，云端独有的任务与记录会保留；上传前 Worker 会按快照策略保留旧版本。</span>
         </button>
         <button id="cloudInitDownloadBtn" class="kb-cloud-choice-btn" type="button">
           <strong>⬇️ 用云端数据覆盖本机</strong>
@@ -2618,6 +2618,32 @@
       <div class="kb-modal-foot">
         <div class="kb-btn-group">
           <button id="cloudInitCancelBtn" class="kb-btn" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup Import Strategy Modal (when Cloud Sync is active) -->
+  <div id="importChoiceModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" style="max-width:480px;" role="dialog" aria-modal="true" aria-labelledby="importChoiceModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="importChoiceModalTitle" class="kb-modal-title">导入备份（云端同步已开启）</h2>
+        <button id="importChoiceModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="importChoiceSummary" class="kb-review-snapshot" style="font-size:12.5px;color:var(--kb-text-secondary);line-height:1.5;"></div>
+      <div class="kb-cloud-choice-grid">
+        <button id="importChoiceMergeBtn" class="kb-cloud-choice-btn is-primary" type="button">
+          <strong>🔀 合并导入（推荐）</strong>
+          <span>不删除现有内容；导入项按本机当前时间打戳优先，并与现有数据及云端合并。日历同步配置保持不变。</span>
+        </button>
+        <button id="importChoiceOverwriteBtn" class="kb-cloud-choice-btn" type="button">
+          <strong>⚠️ 覆盖所有设备</strong>
+          <span>现有但备份中没有的内容将在所有设备删除，可在快照中回滚（覆盖前自动下载本机备份；日历同步配置保持不变）。</span>
+        </button>
+      </div>
+      <div class="kb-modal-foot">
+        <div class="kb-btn-group">
+          <button id="importChoiceCancelBtn" class="kb-btn" type="button">取消</button>
         </div>
       </div>
     </div>
@@ -3580,6 +3606,72 @@
         }
       }
 
+      function getMaxStateTimestampMs(targetState) {
+        let maxMs = 0;
+        if (!isPlainObject(targetState)) return maxMs;
+        for (const col of TOMBSTONE_COLLECTIONS) {
+          const arr = Array.isArray(targetState[col]) ? targetState[col] : [];
+          for (const item of arr) {
+            if (isPlainObject(item)) maxMs = Math.max(maxMs, parseIsoMs(item.updatedAt));
+          }
+          const tombs = targetState.tombstones && targetState.tombstones[col];
+          if (isPlainObject(tombs)) {
+            for (const ts of Object.values(tombs)) {
+              maxMs = Math.max(maxMs, parseIsoMs(ts));
+            }
+          }
+        }
+        if (isPlainObject(targetState.weeklyReviews)) {
+          for (const rev of Object.values(targetState.weeklyReviews)) {
+            if (isPlainObject(rev)) maxMs = Math.max(maxMs, parseIsoMs(rev.updatedAt));
+          }
+        }
+        if (isPlainObject(targetState.settings)) {
+          maxMs = Math.max(maxMs, parseIsoMs(targetState.settings.updatedAt));
+        }
+        return maxMs;
+      }
+
+      // Pure merge-import helper: keeps all current local items (no deletions),
+      // stamps imported entities strictly above existing timestamps so imported entries win conflicts,
+      // and preserves current local calendarSync config & upload metadata.
+      function mergeBackupIntoState(currentState, parsedBackup, { nowMs = Date.now() } = {}) {
+        const currentCalSettings = normalizeCalendarSyncSettings(currentState && currentState.settings && currentState.settings.calendarSync);
+        const curSettings = normalizeSettings(currentState && currentState.settings);
+        const importedSettingsNorm = normalizeSettings(parsedBackup && parsedBackup.settings);
+        const maxCurMs = getMaxStateTimestampMs(currentState);
+        const importIso = bumpIsoAtLeast(nowMs, maxCurMs);
+
+        const incoming = {
+          categories: Array.isArray(parsedBackup && parsedBackup.categories) ? deepCloneJson(parsedBackup.categories) : [],
+          goals: Array.isArray(parsedBackup && parsedBackup.goals) ? deepCloneJson(parsedBackup.goals) : [],
+          tasks: Array.isArray(parsedBackup && parsedBackup.tasks) ? deepCloneJson(parsedBackup.tasks) : [],
+          recurringRules: Array.isArray(parsedBackup && parsedBackup.recurringRules) ? deepCloneJson(parsedBackup.recurringRules) : [],
+          weeklyReviews: isPlainObject(parsedBackup && parsedBackup.weeklyReviews) ? deepCloneJson(parsedBackup.weeklyReviews) : {},
+          settings: {
+            ...curSettings,
+            calendarSync: currentCalSettings
+          },
+          // Empty tombstones on incoming backup so merge-import never deletes existing items
+          tombstones: createEmptyTombstones()
+        };
+        stampAllEntitiesNow(incoming, importIso);
+        // Keep current settings.updatedAt so calendarSync config isn't overridden; let autoMissDays update only if changed
+        if (curSettings.updatedAt) incoming.settings.updatedAt = curSettings.updatedAt;
+        else delete incoming.settings.updatedAt;
+
+        const merged = mergeKanbanStates(currentState, incoming, { nowIso: importIso });
+        const hasImportedAutoMiss = Boolean(
+          parsedBackup && isPlainObject(parsedBackup.settings) && parsedBackup.settings.autoMissDays !== undefined
+        );
+        merged.state.settings = {
+          autoMissDays: hasImportedAutoMiss ? importedSettingsNorm.autoMissDays : curSettings.autoMissDays,
+          calendarSync: currentCalSettings,
+          ...(curSettings.updatedAt ? { updatedAt: curSettings.updatedAt } : {})
+        };
+        return merged.state;
+      }
+
       function buildComparableStateKey(targetState) {
         const sortById = arr => (Array.isArray(arr) ? [...arr] : [])
           .filter(x => isPlainObject(x) && typeof x.id === 'string')
@@ -4456,14 +4548,14 @@
           const summaryEl = document.getElementById('cloudInitSummary');
           const downBtn = document.getElementById('cloudInitDownloadBtn');
           if (pendingCloudInitContext.remoteVersion === 0 || !pendingCloudInitContext.remoteState) {
-            summaryEl.textContent = `当前本机有 ${localCount} 条任务；云端暂无数据。建议选择「以本机数据为准上传」完成初始化。`;
+            summaryEl.textContent = `当前本机有 ${localCount} 条任务；云端暂无数据。建议选择「本机优先合并上传」完成初始化。`;
             downBtn.disabled = true;
             downBtn.style.opacity = '0.5';
           } else {
             const dtText = pendingCloudInitContext.remoteUpdatedAt
               ? new Date(pendingCloudInitContext.remoteUpdatedAt).toLocaleString('zh-CN')
               : '未知时间';
-            summaryEl.textContent = `当前本机：${localCount} 条任务；云端 v${pendingCloudInitContext.remoteVersion}（${dtText}）：${remoteCount} 条任务。请选择同步基准：`;
+            summaryEl.textContent = `当前本机：${localCount} 条任务；云端 v${pendingCloudInitContext.remoteVersion}（${dtText}）：${remoteCount} 条任务。请选择同步方式：`;
             downBtn.disabled = false;
             downBtn.style.opacity = '1';
           }
@@ -4484,10 +4576,30 @@
         const uploadBtn = document.getElementById('cloudInitUploadBtn');
         uploadBtn.disabled = true;
         try {
-          const nowIso = new Date().toISOString();
-          stampAllEntitiesNow(state, nowIso);
-          persistState({ skipStamp: true, skipCloudSync: true, skipCalendarSync: true });
-          const payload = buildCloudStatePayload(state);
+          const nowMs = Date.now();
+          let candidateState;
+          let syncIso;
+          if (ctx.remoteState) {
+            const maxMs = Math.max(getMaxStateTimestampMs(ctx.remoteState), getMaxStateTimestampMs(state));
+            syncIso = bumpIsoAtLeast(nowMs, maxMs);
+            const localStamped = deepCloneJson(state);
+            stampAllEntitiesNow(localStamped, syncIso);
+            const merged = mergeKanbanStates(ctx.remoteState, localStamped, { nowIso: syncIso });
+            // Preserve local device's calendarSync upload metadata
+            const localCal = normalizeCalendarSyncSettings(getCalendarSettings());
+            merged.state.settings.calendarSync = {
+              ...normalizeCalendarSyncSettings(merged.state.settings.calendarSync),
+              lastSyncAt: localCal.lastSyncAt || '',
+              lastSyncError: localCal.lastSyncError || ''
+            };
+            candidateState = merged.state;
+          } else {
+            syncIso = new Date(nowMs).toISOString();
+            candidateState = deepCloneJson(state);
+            stampAllEntitiesNow(candidateState, syncIso);
+          }
+
+          const payload = buildCloudStatePayload(candidateState);
           const bodyStr = JSON.stringify({ baseVersion: ctx.remoteVersion, state: payload });
           const res = await cloudFetchJson(`${ctx.targetWorkerUrl}/api/state`, {
             method: 'PUT',
@@ -4502,20 +4614,24 @@
             return;
           }
           pendingCloudInitContext = null;
+          applyCloudStateToLocal(candidateState);
           saveCloudSyncMeta({
             enabled: true,
             workerUrl: ctx.targetWorkerUrl,
             initialized: true,
             lastSyncedVersion: res.data.version,
-            lastSyncedAt: res.data.updatedAt || nowIso,
+            lastSyncedAt: res.data.updatedAt || syncIso,
             lastSyncedHash: computePayloadHash(payload),
             lastError: '',
             pendingUpload: false
           });
           setCloudBadgeState('synced');
           closeAllModals();
+          render();
           refreshCloudSyncSettingsUI();
-          showToast(`☁️ 云端同步已开启（已上传 v${res.data.version}）`);
+          showToast(ctx.remoteState
+            ? `☁️ 云端同步已开启（已本机优先合并并上传 v${res.data.version}）`
+            : `☁️ 云端同步已开启（已上传 v${res.data.version}）`);
         } catch {
           showToast('上传失败：网络错误');
         } finally {
@@ -7786,11 +7902,13 @@
       }
 
       // ---------------- Modal Controllers ----------------
+      let pendingImportData = null;
       function closeAllModals() {
         hideHoverPopover();
         hideFloatingMenu();
         confirmCallback = null;
         pendingCloudInitContext = null;
+        pendingImportData = null;
         document.querySelectorAll('.kb-modal-backdrop').forEach(el => {
           el.hidden = true;
         });
@@ -9108,6 +9226,64 @@
         document.getElementById('importFileInput').click();
       });
 
+      function applyOverwriteImport(parsed) {
+        const currentCalSettings = normalizeCalendarSyncSettings(getCalendarSettings());
+        const importedSettings = normalizeSettings(parsed.settings);
+        importedSettings.calendarSync = currentCalSettings;
+        state = {
+          categories: parsed.categories,
+          goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+          tasks: parsed.tasks,
+          recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
+          weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {},
+          settings: importedSettings,
+          tombstones: normalizeTombstones(parsed.tombstones)
+        };
+        dedupeRecurringTasksInState(state);
+        persistState();
+        render();
+      }
+
+      function applyMergeImport(parsed) {
+        state = mergeBackupIntoState(state, parsed, { nowMs: Date.now() });
+        dedupeRecurringTasksInState(state, { recordTombstones: true, nowIso: new Date().toISOString() });
+        persistState();
+        render();
+      }
+
+      document.getElementById('importChoiceModalClose').addEventListener('click', () => {
+        pendingImportData = null;
+        document.getElementById('importChoiceModalBackdrop').hidden = true;
+        flushDeferredRender();
+      });
+      document.getElementById('importChoiceCancelBtn').addEventListener('click', () => {
+        pendingImportData = null;
+        document.getElementById('importChoiceModalBackdrop').hidden = true;
+        flushDeferredRender();
+      });
+      document.getElementById('importChoiceMergeBtn').addEventListener('click', () => {
+        const parsed = pendingImportData;
+        pendingImportData = null;
+        document.getElementById('importChoiceModalBackdrop').hidden = true;
+        if (!parsed) return;
+        applyMergeImport(parsed);
+        flushDeferredRender();
+        showToast('🔀 已合并导入备份（未删除现有内容）');
+      });
+      document.getElementById('importChoiceOverwriteBtn').addEventListener('click', async () => {
+        const parsed = pendingImportData;
+        pendingImportData = null;
+        document.getElementById('importChoiceModalBackdrop').hidden = true;
+        if (!parsed) return;
+        await exportBackupJson({
+          filename: `task-kanban-backup-before-import-${getLocalTodayYMD()}.json`,
+          silent: true
+        });
+        applyOverwriteImport(parsed);
+        flushDeferredRender();
+        showToast('⚠️ 已覆盖导入备份，3 秒后同步至所有设备');
+      });
+
       document.getElementById('importFileInput').addEventListener('change', e => {
         const file = e.target.files[0];
         if (!file) return;
@@ -9118,21 +9294,16 @@
             if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.tasks)) {
               throw new Error('Invalid format');
             }
-            const currentCalSettings = normalizeCalendarSyncSettings(getCalendarSettings());
-            const importedSettings = normalizeSettings(parsed.settings);
-            importedSettings.calendarSync = currentCalSettings;
-            state = {
-              categories: parsed.categories,
-              goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-              tasks: parsed.tasks,
-              recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
-              weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {},
-              settings: importedSettings,
-              tombstones: normalizeTombstones(parsed.tombstones)
-            };
-            dedupeRecurringTasksInState(state);
-            persistState();
-            render();
+            if (cloudSyncMeta.enabled && cloudSyncMeta.initialized) {
+              pendingImportData = parsed;
+              const curCount = Array.isArray(state.tasks) ? state.tasks.length : 0;
+              const bakCount = parsed.tasks.length;
+              document.getElementById('importChoiceSummary').textContent =
+                `当前本机：${curCount} 条任务；备份文件：${bakCount} 条任务。云端同步已开启，请选择导入方式：`;
+              document.getElementById('importChoiceModalBackdrop').hidden = false;
+              return;
+            }
+            applyOverwriteImport(parsed);
             showToast('数据导入成功');
           } catch {
             showToast('导入失败：JSON 格式无效');
@@ -9909,6 +10080,12 @@
 
         if (id) {
           const task = state.tasks.find(t => t.id === id);
+          if (!task) {
+            closeAllModals();
+            render();
+            showToast('该任务已在其他设备删除');
+            return;
+          }
           if (task) {
             const originalDate = task.date || '';
             const originalStatus = task.status;
@@ -10188,7 +10365,13 @@
         const id = document.getElementById('taskIdInput').value;
         if (!id) return;
         const task = state.tasks.find(t => t.id === id);
-        if (task && task.ruleId && task.date) {
+        if (!task) {
+          closeAllModals();
+          render();
+          showToast('该任务已在其他设备删除');
+          return;
+        }
+        if (task.ruleId && task.date) {
           const rule = getRuleForTask(task);
           markRuleSkipDate(rule, task.date);
         }
@@ -10207,26 +10390,32 @@
         const clearEndBtn = e.target.closest('[data-clear-rule-end-id]');
         if (clearEndBtn) {
           const r = state.recurringRules.find(item => item.id === clearEndBtn.dataset.clearRuleEndId);
-          if (r) {
-            r.endDate = '';
-            reconcileRecurringRuleInstances(r, DEFAULT_TODAY, null, { unskipRef: false });
-            persistState();
+          if (!r) {
             renderRecurringModal();
-            render();
-            showToast('已恢复为长期有效');
+            showToast('该周期规则已在其他设备删除');
+            return;
           }
+          r.endDate = '';
+          reconcileRecurringRuleInstances(r, DEFAULT_TODAY, null, { unskipRef: false });
+          persistState();
+          renderRecurringModal();
+          render();
+          showToast('已恢复为长期有效');
           return;
         }
         const toggleBtn = e.target.closest('[data-toggle-rule-id]');
         if (toggleBtn) {
           const r = state.recurringRules.find(item => item.id === toggleBtn.dataset.toggleRuleId);
-          if (r) {
-            r.active = !r.active;
-            persistState();
+          if (!r) {
             renderRecurringModal();
-            render();
-            showToast(r.active ? '周期规则已启用' : '周期规则已暂停');
+            showToast('该周期规则已在其他设备删除');
+            return;
           }
+          r.active = !r.active;
+          persistState();
+          renderRecurringModal();
+          render();
+          showToast(r.active ? '周期规则已启用' : '周期规则已暂停');
           return;
         }
         const delBtn = e.target.closest('[data-delete-rule-id]');
@@ -10322,11 +10511,22 @@
       });
 
       // Move / Reschedule Quick Modal
+      function ensureScheduleTaskExists() {
+        if (!activeScheduleTaskId || !state.tasks.some(t => t.id === activeScheduleTaskId)) {
+          activeScheduleTaskId = null;
+          closeAllModals();
+          render();
+          showToast('该任务已在其他设备删除');
+          return false;
+        }
+        return true;
+      }
       document.getElementById('scheduleModalClose').addEventListener('click', closeAllModals);
       document.getElementById('scheduleQuickButtons').addEventListener('click', e => {
         if (!activeScheduleTaskId) return;
         const backlogBtn = e.target.closest('[data-pick-schedule-backlog]');
         if (backlogBtn) {
+          if (!ensureScheduleTaskExists()) return;
           moveTaskToBacklog(activeScheduleTaskId);
           activeScheduleTaskId = null;
           closeAllModals();
@@ -10334,12 +10534,14 @@
         }
         const btn = e.target.closest('[data-pick-schedule-date]');
         if (!btn) return;
+        if (!ensureScheduleTaskExists()) return;
         scheduleTaskToDate(activeScheduleTaskId, btn.dataset.pickScheduleDate);
         activeScheduleTaskId = null;
         closeAllModals();
       });
       document.getElementById('scheduleApplyDateBtn').addEventListener('click', () => {
         if (!activeScheduleTaskId) return;
+        if (!ensureScheduleTaskExists()) return;
         const input = document.getElementById('scheduleCustomDateInput');
         if (!input || hasPartialBadInput(input) || !/^\d{4}-\d{2}-\d{2}$/.test(input.value)) {
           showToast('请选择有效日期');
@@ -10352,6 +10554,7 @@
       document.getElementById('scheduleDayButtons').addEventListener('click', e => {
         const btn = e.target.closest('[data-pick-schedule-date]');
         if (!btn || !activeScheduleTaskId) return;
+        if (!ensureScheduleTaskExists()) return;
         scheduleTaskToDate(activeScheduleTaskId, btn.dataset.pickScheduleDate);
         activeScheduleTaskId = null;
         closeAllModals();
@@ -10417,10 +10620,14 @@
 
         if (id) {
           const g = state.goals.find(item => item.id === id);
-          if (g) {
-            g.title = title;
-            g.categoryId = categoryId;
+          if (!g) {
+            closeAllModals();
+            render();
+            showToast('该核心任务已在其他设备删除');
+            return;
           }
+          g.title = title;
+          g.categoryId = categoryId;
           showToast('核心任务已更新');
         } else {
           const maxOrder = state.goals.filter(g => g.weekId === weekId).reduce((m, g) => Math.max(m, g.order || 0), 0);
@@ -10441,6 +10648,12 @@
       document.getElementById('goalDeleteBtn').addEventListener('click', () => {
         const id = document.getElementById('goalIdInput').value;
         if (!id) return;
+        if (!state.goals.some(g => g.id === id)) {
+          closeAllModals();
+          render();
+          showToast('该核心任务已在其他设备删除');
+          return;
+        }
         state.goals = state.goals.filter(g => g.id !== id);
         state.tasks.forEach(t => { if (t.goalId === id) t.goalId = ''; });
         persistState();
