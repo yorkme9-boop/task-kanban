@@ -38,6 +38,14 @@
   - **快速新建日历关键词**：支持 `提醒 / 要提醒 / 不提醒 / 不同步 / 提前N分钟(或小时/半小时)提醒` 解析（必须以「提醒」结尾避免误伤 `提前2小时到场`；兼容全角标点分隔并清理残留标点；不误触发 `提醒客户付款`），支持预览 chip 一键忽略与弹窗表单同步。
   - 一次性规划文档 `docs/PLAN.md` 已在实测通过并合并上线后移除。
 
-## 3. 下一步计划
+## 3. 进行中（分支 `feat/cloud-sync`，待推送预览与实测验收）
+- **阶段 1：云端数据同步 + iPhone 适配**
+  - **Worker（`worker/src/index.js`、`worker/wrangler.toml`）**：新增 SQLite 后端 Durable Object `KanbanStore`（绑定 `KANBAN_STORE`，`[[migrations]] tag="v1" new_sqlite_classes=["KanbanStore"]`）；实现 `GET /api/state`（支持 `?versionOnly=1` 轻量轮询）、`PUT /api/state`（乐观锁 `baseVersion`，冲突返回 `409` 及当前 `{ version, state }`，上限 1.5 MB 与基本结构校验）、`GET /api/state/snapshots`（最近 20 份快照）、`POST /api/state/restore/:version`（恢复为新版本）；新增 `[env.preview]`（`task-kanban-cal-sync-preview`，独立 DO；`CAL_FEEDS` 暂复用正式 id，若测预览 ICS 写入须新建预览 KV）。原有 ICS 订阅接口（`/api/feed/*`、`/cal/*.ics`）保持原样兼容。
+  - **前端云端同步（`index.html`）**：设置页新增「☁️ 云端同步」区（开关、Worker 地址可复用日历同步地址、访问密钥复用 `task_kanban_cal_write_key` 且不随备份导出、历史快照查看与恢复）；首次开启弹窗二选一（「以本机数据为准上传」或「用云端数据覆盖本机」，覆盖/恢复前自动下载 JSON 备份）。在 `persistState` 中通过实体指纹对比自动维护 `updatedAt` 与 60 天 TTL `state.tombstones`，实现纯函数 `mergeKanbanStates` 逐条 LWW 合并（`tasks` / `recurringRules` / `categories` / `goals` / `weeklyReviews` / 共享 `settings`），并保留本机 `calendarSync.lastSyncAt` / `lastSyncError` 与独立 `CLOUD_SYNC_STORAGE`；启动/`focus`/`visibilitychange` 拉取、本地修改 3s 防抖上传、可见时每 30s 轻量版本轮询、409 合并重试最多 3 次、离线排队补传、顶栏同步状态微标，且弹窗编辑或快速录入时延后重绘防打断。
+  - **iPhone 适配（`index.html`）**：补充 `viewport-fit=cover`、`mobile-web-app-capable`、`format-detection` 及刘海/底栏 safe-area inset；`≤680px` 触控目标 ≥44px、输入框 16px 防 iOS 自动放大、本周看板横向吸附滚动、无悬停设备隐藏气泡并常显操作按钮；将快速排期弹窗升级为通用「移动到… / 改期」菜单（今天/明天/选日期/移回灵感池/本周快捷日），为今日任务卡与周看板卡片补充入口，桌面端保留原 HTML5 拖拽。
+  - **待部署验证**：分支推送、Cloudflare Pages 预览、`wrangler secret put WRITE_KEY --env preview`、`wrangler deploy --env preview`、真机验收后方可合并 `main` 并部署正式环境。
+
+## 4. 下一步计划
+- **阶段 1 验收与上线**：实测 iPhone（主屏幕 Web App）与 Mac 双端同步及并发冲突合并，合并入 `main`。
+- **阶段 2–3（CalDAV 双向同步）**：在阶段 1 合并后新建 `feat/caldav-sync`，实现最小 CalDAV 服务与写回能力，逐步替代单向 ICS 订阅。
 - **离线缓存支持**：按需补充轻量 Service Worker，实现断网状态下秒开与离线读写。
-- **多端同步（可选）**：如需手机与 MacBook 跨设备实时同步，可接入云端存储或导出导入快捷同步。

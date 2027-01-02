@@ -115,7 +115,7 @@
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 12px;
-      padding: 10px 24px;
+      padding: max(10px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 10px max(24px, env(safe-area-inset-left));
       background: var(--kb-titlebar-glass);
       backdrop-filter: saturate(180%) blur(14px);
       -webkit-backdrop-filter: saturate(180%) blur(14px);
@@ -201,13 +201,52 @@
       color: var(--kb-text);
     }
 
+    .kb-sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--kb-border);
+      background: var(--kb-card);
+      color: var(--kb-text-secondary);
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .kb-sync-badge[hidden] { display: none; }
+    .kb-sync-badge:hover {
+      border-color: var(--kb-border-strong);
+      background: var(--kb-surface-hover);
+      color: var(--kb-text);
+    }
+    .kb-sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--kb-faint);
+      flex-shrink: 0;
+    }
+    .kb-sync-badge.is-synced .kb-sync-dot { background: #10B981; }
+    .kb-sync-badge.is-syncing .kb-sync-dot { background: var(--kb-blue); animation: kb-sync-pulse 1s ease-in-out infinite; }
+    .kb-sync-badge.is-offline .kb-sync-dot { background: #9CA3AF; }
+    .kb-sync-badge.is-merged { border-color: rgba(217, 119, 6, 0.35); color: var(--kb-amber); }
+    .kb-sync-badge.is-merged .kb-sync-dot { background: var(--kb-amber); }
+    .kb-sync-badge.is-error { border-color: rgba(239, 68, 68, 0.4); color: var(--kb-red); }
+    .kb-sync-badge.is-error .kb-sync-dot { background: var(--kb-red); }
+    @keyframes kb-sync-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
     /* Main Content Container */
     .kb-content {
       flex: 1;
       width: 100%;
       max-width: 1440px;
       margin: 0 auto;
-      padding: 20px 26px 28px;
+      padding: 20px max(26px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left));
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -1653,7 +1692,7 @@
     /* Toast */
     .kb-toast {
       position: fixed;
-      bottom: 22px;
+      bottom: max(22px, calc(14px + env(safe-area-inset-bottom)));
       left: 50%;
       transform: translateX(-50%) translateY(16px);
       background: #111827;
@@ -1726,6 +1765,101 @@
     }
     .kb-floating-menu-item:hover { background: var(--kb-surface); color: var(--kb-blue); }
 
+    /* Card Move / Reschedule Button (mobile-friendly drag alternative) */
+    .kb-card-move-btn {
+      border: none;
+      background: transparent;
+      color: var(--kb-faint);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.5;
+      transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+    .kb-board-card:hover .kb-card-move-btn,
+    .kb-card-move-btn:focus-visible { opacity: 1; }
+    .kb-card-move-btn:hover { background: var(--kb-surface-hover); color: var(--kb-blue); opacity: 1; }
+
+    /* Cloud Sync Snapshots & First-Time Choice */
+    .kb-snapshot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-top: 8px;
+    }
+    .kb-snapshot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--kb-border);
+      background: var(--kb-card);
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .kb-snapshot-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .kb-cloud-choice-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .kb-cloud-choice-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--kb-border-strong);
+      background: var(--kb-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: all 0.14s ease;
+    }
+    .kb-cloud-choice-btn:hover {
+      border-color: var(--kb-blue);
+      background: var(--kb-blue-soft);
+    }
+    .kb-cloud-choice-btn.is-primary {
+      border-color: var(--kb-blue);
+      background: var(--kb-blue-soft);
+    }
+    .kb-cloud-choice-btn strong { font-size: 13.5px; color: var(--kb-text); }
+    .kb-cloud-choice-btn span { font-size: 12px; color: var(--kb-text-secondary); line-height: 1.4; }
+    .kb-schedule-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .kb-schedule-date-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .kb-schedule-date-row .kb-input { flex: 1; min-width: 0; }
+
+    /* Touch devices: show hover-only controls & remove stuck popovers */
+    @media (hover: none) {
+      .kb-status-cycle-btn,
+      .kb-inline-rollover-btn,
+      .kb-card-move-btn { opacity: 1; }
+      .kb-col-add-btn { opacity: 1; }
+      .kb-hover-popover { display: none !important; }
+    }
+
     /* Responsive adjustments */
     @media (max-width: 1320px) {
       .kb-week-layout { grid-template-columns: minmax(0, 1fr) 288px; gap: 15px; }
@@ -1736,12 +1870,131 @@
     }
     @media (max-width: 680px) {
       body.kb-body { padding: 0; }
-      .kb-window { min-height: 100vh; border-radius: 0; }
-      .kb-titlebar { grid-template-columns: 1fr; justify-items: center; padding: 10px 12px; gap: 8px; }
+      .kb-window { min-height: 100vh; min-height: 100dvh; border-radius: 0; }
+      .kb-titlebar {
+        grid-template-columns: 1fr;
+        justify-items: stretch;
+        padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+        gap: 8px;
+      }
       .kb-brand { display: none; }
-      .kb-content { padding: 14px 12px 18px; }
-      .kb-today-card { padding: 16px 14px; }
+      .kb-segmented { width: 100%; justify-content: center; }
+      .kb-seg-btn { flex: 1; min-height: 44px; padding: 8px 14px; font-size: 14px; }
+      .kb-titlebar-actions {
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .kb-titlebar-actions::-webkit-scrollbar { display: none; }
+      .kb-tool-btn,
+      .kb-sync-badge { min-height: 44px; padding: 8px 12px; font-size: 12.5px; flex-shrink: 0; }
+      .kb-content {
+        padding: 12px max(12px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        gap: 12px;
+      }
+      .kb-page-header { flex-direction: column; align-items: stretch; gap: 10px; }
+      .kb-header-right { justify-content: flex-start; flex-wrap: wrap; }
+      .kb-h1 { font-size: 20px; }
+      .kb-nav-group { flex-wrap: wrap; }
+      .kb-nav-btn,
+      .kb-filter-pill,
+      .kb-btn,
+      .kb-btn-sm,
+      .kb-quick-submit,
+      .kb-add-dashed-btn,
+      .kb-schedule-btn,
+      .kb-stage-badge,
+      .kb-status-cycle-btn,
+      .kb-inline-rollover-btn,
+      .kb-focus-btn,
+      .kb-chip-btn,
+      .kb-today-jump-btn,
+      .kb-side-action-btn,
+      .kb-col-add-btn,
+      .kb-floating-menu-item,
+      .kb-cal-toggle,
+      .kb-cal-cat-chip,
+      .kb-overdue-pill-btn {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .kb-floating-menu-item { justify-content: flex-start; padding: 10px 14px; font-size: 14px; }
+      .kb-cal-toggle { justify-content: flex-start; }
+      .kb-icon-btn,
+      .kb-modal-close,
+      .kb-card-move-btn {
+        min-width: 44px;
+        min-height: 44px;
+      }
+      .kb-card-move-btn { opacity: 1; font-size: 15px; margin: -6px -8px -6px 0; }
+      .kb-checkbox,
+      .kb-mini-checkbox { position: relative; }
+      .kb-checkbox::after,
+      .kb-mini-checkbox::after {
+        content: "";
+        position: absolute;
+        inset: -13px;
+      }
+      .kb-today-card { padding: 14px 12px; border-radius: 14px; }
+      .kb-today-task {
+        flex-wrap: wrap;
+        padding: 12px 12px 12px 14px;
+        gap: 10px;
+      }
+      .kb-today-task-body { flex: 1 1 calc(100% - 40px); }
+      .kb-task-actions {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding-top: 6px;
+        border-top: 1px dashed var(--kb-border);
+      }
+      .kb-status-cycle-btn,
+      .kb-inline-rollover-btn { opacity: 1; font-size: 12px; padding: 6px 10px; }
+      .kb-columns-scroll {
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x proximity;
+        padding-bottom: 8px;
+      }
+      .kb-columns-grid.weekend-merged {
+        grid-template-columns: repeat(6, minmax(228px, 78vw));
+        min-width: 0;
+      }
+      .kb-columns-grid.weekend-split {
+        grid-template-columns: repeat(7, minmax(220px, 76vw));
+        min-width: 0;
+      }
+      .kb-day-col,
+      .kb-weekend-merged-col { scroll-snap-align: start; min-height: 280px; }
+      .kb-board-card { padding: 10px 9px; }
+      .kb-board-card-foot { padding-left: 24px; min-height: 32px; }
+      .kb-sidebar { grid-template-columns: 1fr; }
       .kb-field-row { grid-template-columns: 1fr; }
+      .kb-quick-bar { flex-wrap: wrap; padding: 8px 10px; }
+      .kb-quick-input { font-size: 16px; min-height: 36px; }
+      .kb-kbd { display: none; }
+      .kb-input,
+      .kb-select,
+      .kb-textarea { font-size: 16px; min-height: 44px; }
+      .kb-modal-backdrop {
+        padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+        align-items: flex-end;
+      }
+      .kb-modal {
+        padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+        border-radius: 16px;
+        max-height: 88dvh;
+      }
+      .kb-cal-sub-row { flex-direction: column; align-items: stretch; }
+      .kb-cal-sub-row .kb-input { min-width: 0; }
+      .kb-rollover-top { flex-direction: column; align-items: stretch; gap: 10px; }
+      .kb-rollover-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     }
   </style>
 </head>
@@ -1774,7 +2027,11 @@
       </nav>
 
       <div class="kb-titlebar-actions">
-        <button id="settingsBtn" class="kb-tool-btn" type="button" title="看板设置（逾期自动关闭等）">⚙️ 设置</button>
+        <button id="cloudSyncBadge" class="kb-sync-badge" type="button" hidden title="云端同步状态（点击打开同步设置）">
+          <span class="kb-sync-dot" aria-hidden="true"></span>
+          <span id="cloudSyncBadgeText">已同步</span>
+        </button>
+        <button id="settingsBtn" class="kb-tool-btn" type="button" title="看板设置（逾期自动关闭、云端与日历同步）">⚙️ 设置</button>
         <button id="shortcutsBtn" class="kb-tool-btn" type="button" title="查看快捷键与智能输入语法 (?)">⌨️ 快捷键</button>
         <button id="themeToggleBtn" class="kb-tool-btn" type="button" title="切换浅色/深色主题">🌙 深色</button>
         <button id="exportBtn" class="kb-tool-btn" type="button" title="导出 JSON 数据备份">导出</button>
@@ -1981,18 +2238,29 @@
     </div>
   </div>
 
-  <!-- Quick Schedule Popover Modal (for Backlog 1-click scheduling) -->
+  <!-- Move / Reschedule Modal (Backlog & Mobile-Friendly Drag Alternative) -->
   <div id="scheduleModalBackdrop" class="kb-modal-backdrop" hidden>
-    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle" style="max-width:380px;">
+    <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle" style="max-width:420px;">
       <div class="kb-modal-head">
-        <h2 id="scheduleModalTitle" class="kb-modal-title">快速排期到本周</h2>
+        <h2 id="scheduleModalTitle" class="kb-modal-title">移动到… / 改期</h2>
         <button id="scheduleModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
       </div>
       <div class="kb-form-grid">
-        <div id="scheduleTaskPreview" style="font-size:13px;font-weight:600;color:var(--kb-text);"></div>
+        <div id="scheduleTaskPreview" style="font-size:13.5px;font-weight:600;color:var(--kb-text);line-height:1.4;"></div>
         <div class="kb-field">
-          <span class="kb-label">选择日期（自动移出灵感池并加入周看板）：</span>
-          <div id="scheduleDayButtons" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div>
+          <span class="kb-label">快捷移动：</span>
+          <div id="scheduleQuickButtons" class="kb-schedule-quick-grid"></div>
+        </div>
+        <div class="kb-field">
+          <label class="kb-label" for="scheduleCustomDateInput">指定日期：</label>
+          <div class="kb-schedule-date-row">
+            <input id="scheduleCustomDateInput" class="kb-input" type="date" />
+            <button id="scheduleApplyDateBtn" class="kb-btn kb-btn-primary" type="button">确定</button>
+          </div>
+        </div>
+        <div class="kb-field">
+          <span class="kb-label">本周快捷排期：</span>
+          <div id="scheduleDayButtons" class="kb-schedule-quick-grid"></div>
         </div>
       </div>
     </div>
@@ -2154,6 +2422,57 @@
           自动关闭会在打开页面或跨零点时执行一次；被标记为「未完成」的任务仍计入完成率分母，且可随时恢复为待办或补记完成。
         </div>
 
+        <section id="cloudSyncSection" class="kb-cal-section" aria-label="云端数据同步设置">
+          <div class="kb-cal-section-title">
+            <span>☁️ 云端同步（多设备数据实时同步）</span>
+            <label class="kb-cal-toggle">
+              <input id="cloudSyncEnabledInput" type="checkbox" />
+              <span>启用同步</span>
+            </label>
+          </div>
+
+          <div class="kb-field-row">
+            <div class="kb-field">
+              <label class="kb-label" for="cloudWorkerUrlInput">Worker 地址（留空则复用下方日历同步地址）</label>
+              <input id="cloudWorkerUrlInput" class="kb-input" type="url" placeholder="https://task-kanban-cal-sync.xxx.workers.dev" autocomplete="off" />
+            </div>
+            <div class="kb-field">
+              <div class="kb-field-head">
+                <label class="kb-label" for="cloudWriteKeyInput">访问密钥（与日历共用，仅存本地）</label>
+                <span id="cloudWriteKeyStatus" style="font-size:11px;color:var(--kb-muted);">未设置</span>
+              </div>
+              <div class="kb-cal-sub-row">
+                <input id="cloudWriteKeyInput" class="kb-input" type="password" placeholder="输入 WRITE_KEY（留空则保留已保存密钥）" autocomplete="new-password" />
+                <button id="cloudClearKeyBtn" class="kb-btn kb-btn-sm" type="button" title="清除本地保存的写入密钥">清除</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kb-cal-status" id="cloudSyncStatusRow">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="cloudSyncStatusText">同步已关闭</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="cloudResetBaseBtn" class="kb-btn kb-btn-sm" type="button" hidden title="重新选择以本机还是云端数据为准">重选基准</button>
+                <button id="cloudSyncNowBtn" class="kb-btn kb-btn-sm" type="button">立即同步</button>
+              </div>
+            </div>
+            <div id="cloudSyncErrorText" class="is-err" hidden></div>
+          </div>
+
+          <details id="cloudSnapshotsDetails" class="kb-cal-details">
+            <summary>历史版本快照（最近 20 份，可回滚）</summary>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap;">
+              <span id="cloudSnapshotsHint" style="font-size:11.5px;color:var(--kb-muted);">每次云端写入前自动保留旧版本。</span>
+              <button id="cloudRefreshSnapshotsBtn" class="kb-btn kb-btn-sm" type="button">刷新列表</button>
+            </div>
+            <div id="cloudSnapshotList" class="kb-snapshot-list"></div>
+          </details>
+
+          <div style="font-size:11.5px;color:var(--kb-muted);line-height:1.5;">
+            首次开启时会让你明确选择「以本机为准上传」或「用云端覆盖本机」。注意：iPhone 主屏幕网页与 Safari 的本地存储相互隔离，请在主屏幕打开的看板中重新填入一次密钥。
+          </div>
+        </section>
+
         <section class="kb-cal-section" aria-label="日历同步设置">
           <div class="kb-cal-section-title">
             <span>📅 日历同步（单向同步至 macOS 日历）</span>
@@ -2278,6 +2597,32 @@
     </div>
   </div>
 
+  <!-- Cloud Sync First-Time Initialization Choice Modal -->
+  <div id="cloudInitModalBackdrop" class="kb-modal-backdrop" hidden>
+    <div class="kb-modal" style="max-width:460px;" role="dialog" aria-modal="true" aria-labelledby="cloudInitModalTitle">
+      <div class="kb-modal-head">
+        <h2 id="cloudInitModalTitle" class="kb-modal-title">☁️ 首次开启云端同步</h2>
+        <button id="cloudInitModalClose" class="kb-modal-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="cloudInitSummary" class="kb-review-snapshot" style="font-size:12.5px;color:var(--kb-text-secondary);line-height:1.5;"></div>
+      <div class="kb-cloud-choice-grid">
+        <button id="cloudInitUploadBtn" class="kb-cloud-choice-btn is-primary" type="button">
+          <strong>⬆️ 以本机数据为准上传</strong>
+          <span>将当前设备的数据上传到云端（若云端已有旧数据，Worker 会自动保留旧版本快照）。</span>
+        </button>
+        <button id="cloudInitDownloadBtn" class="kb-cloud-choice-btn" type="button">
+          <strong>⬇️ 用云端数据覆盖本机</strong>
+          <span>覆盖前会自动下载一份本机 JSON 备份，确保不会丢失本地记录。</span>
+        </button>
+      </div>
+      <div class="kb-modal-foot">
+        <div class="kb-btn-group">
+          <button id="cloudInitCancelBtn" class="kb-btn" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Action Menu (missed tasks / quick-parse category picker) -->
   <div id="floatingActionMenu" class="kb-floating-menu" hidden></div>
 
@@ -2294,7 +2639,14 @@
       const THEME_KEY = 'task_kanban_theme_v1';
       const CAL_WRITE_KEY_STORAGE = 'task_kanban_cal_write_key';
       const CAL_META_STORAGE = 'task_kanban_cal_meta_v1';
+      const CLOUD_SYNC_STORAGE = 'task_kanban_cloud_sync_v1';
       const WEB_NOTIFY_SESSION_KEY = 'task_kanban_notified_v1';
+      const TOMBSTONE_COLLECTIONS = ['tasks', 'recurringRules', 'categories', 'goals'];
+      const TOMBSTONE_TTL_MS = 60 * 24 * 60 * 60 * 1000;
+      const CLOUD_MAX_BODY_BYTES = 1536 * 1024;
+      const CLOUD_POLL_INTERVAL_MS = 30000;
+      const CLOUD_DEBOUNCE_MS = 3000;
+      const CLOUD_MAX_CONFLICT_RETRIES = 3;
 
       function getLocalTodayYMD() {
         const now = new Date();
@@ -2914,7 +3266,8 @@
           settings: {
             autoMissDays: 0,
             calendarSync: createDefaultCalendarSyncSettings()
-          }
+          },
+          tombstones: createEmptyTombstones()
         };
       }
 
@@ -3018,13 +3371,239 @@
 
       function normalizeSettings(raw) {
         const n = Number(raw && raw.autoMissDays);
-        return {
+        const out = {
           autoMissDays: VALID_AUTO_MISS_DAYS.has(n) ? n : 0,
           calendarSync: normalizeCalendarSyncSettings(raw && raw.calendarSync)
         };
+        if (raw && typeof raw.updatedAt === 'string' && parseIsoMs(raw.updatedAt) > 0) {
+          out.updatedAt = raw.updatedAt;
+        }
+        return out;
       }
 
-      function dedupeRecurringTasksInState(targetState) {
+      // ---------------- Cloud Sync Pure Data, Tombstone & Merge Engine ----------------
+      function isPlainObject(val) {
+        return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+      }
+
+      function parseIsoMs(iso) {
+        if (typeof iso !== 'string' || !iso) return 0; // Missing/invalid => epoch (oldest)
+        const ms = Date.parse(iso);
+        return Number.isFinite(ms) ? ms : 0;
+      }
+
+      function createEmptyTombstones() {
+        return { tasks: {}, recurringRules: {}, categories: {}, goals: {} };
+      }
+
+      function normalizeTombstones(raw, { nowMs = Date.now(), ttlMs = TOMBSTONE_TTL_MS } = {}) {
+        const out = createEmptyTombstones();
+        if (!isPlainObject(raw)) return out;
+        for (const col of TOMBSTONE_COLLECTIONS) {
+          const src = raw[col];
+          if (!isPlainObject(src)) continue;
+          const dest = out[col];
+          for (const [id, ts] of Object.entries(src)) {
+            if (!id || id === '__proto__' || id === 'constructor' || id === 'prototype') continue;
+            const ms = parseIsoMs(ts);
+            if (!ms) continue;
+            if (ttlMs > 0 && nowMs - ms > ttlMs) continue;
+            dest[id] = ts;
+          }
+        }
+        return out;
+      }
+
+      function canonicalStableStringify(val) {
+        if (val === null || val === undefined) return 'null';
+        if (typeof val !== 'object') return JSON.stringify(val);
+        if (Array.isArray(val)) {
+          return '[' + val.map(v => (v === undefined ? 'null' : canonicalStableStringify(v))).join(',') + ']';
+        }
+        const keys = Object.keys(val).filter(k => val[k] !== undefined).sort();
+        return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalStableStringify(val[k])).join(',') + '}';
+      }
+
+      function stripLocalCalMeta(cal) {
+        const norm = normalizeCalendarSyncSettings(cal);
+        return {
+          enabled: norm.enabled,
+          workerUrl: norm.workerUrl,
+          feedId: norm.feedId,
+          categoryIds: [...norm.categoryIds].sort(),
+          alertsEnabled: norm.alertsEnabled,
+          defaultAlertMinutes: norm.defaultAlertMinutes,
+          allDayAlertTime: norm.allDayAlertTime,
+          includeNotes: norm.includeNotes,
+          webNotify: norm.webNotify
+        };
+      }
+
+      function getSharedSettingsObject(settings) {
+        const norm = normalizeSettings(settings);
+        return {
+          autoMissDays: norm.autoMissDays,
+          calendarSync: stripLocalCalMeta(norm.calendarSync)
+        };
+      }
+
+      function cloneWithoutUpdatedAt(obj) {
+        if (!isPlainObject(obj)) return obj;
+        const copy = {};
+        for (const [k, v] of Object.entries(obj)) {
+          if (k === 'updatedAt' || v === undefined) continue;
+          copy[k] = v;
+        }
+        return copy;
+      }
+
+      function entityFingerprint(entity) {
+        return canonicalStableStringify(cloneWithoutUpdatedAt(entity));
+      }
+
+      function snapshotEntityFingerprints(targetState) {
+        const fp = {
+          tasks: new Map(),
+          recurringRules: new Map(),
+          categories: new Map(),
+          goals: new Map(),
+          weeklyReviews: new Map(),
+          sharedSettings: canonicalStableStringify(getSharedSettingsObject(targetState && targetState.settings))
+        };
+        if (!targetState) return fp;
+        for (const col of TOMBSTONE_COLLECTIONS) {
+          const arr = Array.isArray(targetState[col]) ? targetState[col] : [];
+          for (const item of arr) {
+            if (item && typeof item.id === 'string' && item.id) {
+              fp[col].set(item.id, entityFingerprint(item));
+            }
+          }
+        }
+        const reviews = isPlainObject(targetState.weeklyReviews) ? targetState.weeklyReviews : {};
+        for (const [weekId, rev] of Object.entries(reviews)) {
+          if (isPlainObject(rev)) {
+            fp.weeklyReviews.set(weekId, entityFingerprint(rev));
+          }
+        }
+        return fp;
+      }
+
+      function bumpIsoAtLeast(nowMs, minAfterMs = 0) {
+        return new Date(Math.max(nowMs, minAfterMs > 0 ? minAfterMs + 1 : nowMs)).toISOString();
+      }
+
+      function stampStateChanges(targetState, prevFp, nowIso = new Date().toISOString()) {
+        const nowMs = parseIsoMs(nowIso) || Date.now();
+        targetState.tombstones = normalizeTombstones(targetState.tombstones, { nowMs, ttlMs: TOMBSTONE_TTL_MS });
+        const nextFp = {
+          tasks: new Map(),
+          recurringRules: new Map(),
+          categories: new Map(),
+          goals: new Map(),
+          weeklyReviews: new Map(),
+          sharedSettings: ''
+        };
+
+        for (const col of TOMBSTONE_COLLECTIONS) {
+          const arr = Array.isArray(targetState[col]) ? targetState[col] : [];
+          const prevMap = (prevFp && prevFp[col]) || new Map();
+          const tombs = targetState.tombstones[col];
+          const seenIds = new Set();
+
+          for (const item of arr) {
+            if (!item || typeof item.id !== 'string' || !item.id) continue;
+            const id = item.id;
+            seenIds.add(id);
+            const curHash = entityFingerprint(item);
+            const hadPrev = prevMap.has(id);
+            const tombMs = tombs[id] ? parseIsoMs(tombs[id]) : 0;
+
+            if (!hadPrev) {
+              if (!parseIsoMs(item.updatedAt) || (tombMs && parseIsoMs(item.updatedAt) <= tombMs)) {
+                item.updatedAt = bumpIsoAtLeast(nowMs, tombMs);
+              }
+              if (tombs[id]) delete tombs[id];
+            } else if (curHash !== prevMap.get(id)) {
+              const prevTs = parseIsoMs(item.updatedAt);
+              item.updatedAt = bumpIsoAtLeast(nowMs, Math.max(prevTs, tombMs));
+              if (tombs[id]) delete tombs[id];
+            }
+            nextFp[col].set(id, curHash);
+          }
+
+          for (const prevId of prevMap.keys()) {
+            if (!seenIds.has(prevId)) {
+              const existingTombMs = tombs[prevId] ? parseIsoMs(tombs[prevId]) : 0;
+              tombs[prevId] = bumpIsoAtLeast(nowMs, existingTombMs);
+            }
+          }
+        }
+
+        if (!isPlainObject(targetState.weeklyReviews)) targetState.weeklyReviews = {};
+        const prevReviews = (prevFp && prevFp.weeklyReviews) || new Map();
+        for (const [weekId, rev] of Object.entries(targetState.weeklyReviews)) {
+          if (!isPlainObject(rev)) continue;
+          const curHash = entityFingerprint(rev);
+          const hadPrev = prevReviews.has(weekId);
+          if (!hadPrev) {
+            if (!parseIsoMs(rev.updatedAt)) rev.updatedAt = nowIso;
+          } else if (curHash !== prevReviews.get(weekId)) {
+            rev.updatedAt = bumpIsoAtLeast(nowMs, parseIsoMs(rev.updatedAt));
+          }
+          nextFp.weeklyReviews.set(weekId, curHash);
+        }
+
+        if (!isPlainObject(targetState.settings)) targetState.settings = normalizeSettings({});
+        const curSettingsHash = canonicalStableStringify(getSharedSettingsObject(targetState.settings));
+        if (prevFp && curSettingsHash !== prevFp.sharedSettings) {
+          targetState.settings.updatedAt = bumpIsoAtLeast(nowMs, parseIsoMs(targetState.settings.updatedAt));
+        }
+        nextFp.sharedSettings = curSettingsHash;
+
+        return nextFp;
+      }
+
+      function stampAllEntitiesNow(targetState, nowIso = new Date().toISOString()) {
+        for (const col of TOMBSTONE_COLLECTIONS) {
+          const arr = Array.isArray(targetState[col]) ? targetState[col] : [];
+          for (const item of arr) {
+            if (isPlainObject(item)) item.updatedAt = nowIso;
+          }
+        }
+        if (isPlainObject(targetState.weeklyReviews)) {
+          for (const rev of Object.values(targetState.weeklyReviews)) {
+            if (isPlainObject(rev)) rev.updatedAt = nowIso;
+          }
+        }
+        if (isPlainObject(targetState.settings)) {
+          targetState.settings.updatedAt = nowIso;
+        }
+      }
+
+      function buildComparableStateKey(targetState) {
+        const sortById = arr => (Array.isArray(arr) ? [...arr] : [])
+          .filter(x => isPlainObject(x) && typeof x.id === 'string')
+          .sort((a, b) => a.id.localeCompare(b.id));
+        const sharedSettings = getSharedSettingsObject(targetState && targetState.settings);
+        const settingsTs = targetState && targetState.settings && parseIsoMs(targetState.settings.updatedAt) > 0
+          ? targetState.settings.updatedAt
+          : '';
+        return canonicalStableStringify({
+          categories: sortById(targetState && targetState.categories),
+          goals: sortById(targetState && targetState.goals),
+          tasks: sortById(targetState && targetState.tasks),
+          recurringRules: sortById(targetState && targetState.recurringRules),
+          weeklyReviews: isPlainObject(targetState && targetState.weeklyReviews) ? targetState.weeklyReviews : {},
+          settings: { ...sharedSettings, ...(settingsTs ? { updatedAt: settingsTs } : {}) },
+          tombstones: isPlainObject(targetState && targetState.tombstones) ? targetState.tombstones : createEmptyTombstones()
+        });
+      }
+
+      function deepCloneJson(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function dedupeRecurringTasksInState(targetState, { recordTombstones = false, nowIso = '' } = {}) {
         if (!targetState || !Array.isArray(targetState.tasks)) return false;
         const groups = new Map();
         for (const t of targetState.tasks) {
@@ -3035,6 +3614,7 @@
           }
         }
         const statusRank = s => (s === 'done' ? 4 : (s === 'doing' ? 3 : (s === 'missed' ? 1 : 2)));
+        const dropTasks = [];
         const dropIds = new Set();
         for (const list of groups.values()) {
           if (list.length <= 1) continue;
@@ -3045,7 +3625,11 @@
             if (pr !== 0) return pr;
             const nr = Number(Boolean(b.note)) - Number(Boolean(a.note));
             if (nr !== 0) return nr;
-            return (a.order || 0) - (b.order || 0);
+            const ur = parseIsoMs(b.updatedAt) - parseIsoMs(a.updatedAt);
+            if (ur !== 0) return ur;
+            const or = (a.order || 0) - (b.order || 0);
+            if (or !== 0) return or;
+            return String(a.id || '').localeCompare(String(b.id || ''));
           });
           const keep = sorted[0];
           for (let i = 1; i < sorted.length; i++) {
@@ -3053,12 +3637,218 @@
             if (dup.pinned && keep.status !== 'missed') keep.pinned = true;
             if (!keep.note && dup.note) keep.note = dup.note;
             if (!keep.rolledFrom && dup.rolledFrom && isOpenStatus(keep.status)) keep.rolledFrom = dup.rolledFrom;
+            dropTasks.push(dup);
             dropIds.add(dup.id);
           }
         }
         if (!dropIds.size) return false;
         targetState.tasks = targetState.tasks.filter(t => !dropIds.has(t.id));
+        if (recordTombstones) {
+          if (!isPlainObject(targetState.tombstones)) targetState.tombstones = createEmptyTombstones();
+          if (!isPlainObject(targetState.tombstones.tasks)) targetState.tombstones.tasks = {};
+          const baseMs = parseIsoMs(nowIso) || Date.now();
+          for (const dup of dropTasks) {
+            if (dup && dup.id) {
+              const dupMs = parseIsoMs(dup.updatedAt);
+              const existingMs = parseIsoMs(targetState.tombstones.tasks[dup.id]);
+              targetState.tombstones.tasks[dup.id] = new Date(Math.max(baseMs, dupMs, existingMs)).toISOString();
+            }
+          }
+        }
         return true;
+      }
+
+      // Pure 2-way merge function (zero DOM/localStorage/global state dependencies)
+      function mergeKanbanStates(localState, remoteState, { nowIso = new Date().toISOString(), tombstoneTtlMs = TOMBSTONE_TTL_MS } = {}) {
+        const nowMs = parseIsoMs(nowIso) || Date.now();
+        const safeLocal = isPlainObject(localState) ? localState : {};
+        const safeRemote = isPlainObject(remoteState) ? remoteState : {};
+
+        const localTomb = normalizeTombstones(safeLocal.tombstones, { nowMs, ttlMs: tombstoneTtlMs });
+        const remoteTomb = normalizeTombstones(safeRemote.tombstones, { nowMs, ttlMs: tombstoneTtlMs });
+        const mergedTomb = createEmptyTombstones();
+        let conflictsMerged = 0;
+
+        const merged = {
+          categories: [],
+          goals: [],
+          tasks: [],
+          recurringRules: [],
+          weeklyReviews: {},
+          settings: {},
+          tombstones: mergedTomb
+        };
+
+        for (const col of TOMBSTONE_COLLECTIONS) {
+          // 1. Merge & GC tombstones for this collection
+          const tombMap = new Map();
+          for (const src of [localTomb[col], remoteTomb[col]]) {
+            for (const [id, ts] of Object.entries(src)) {
+              const ms = parseIsoMs(ts);
+              if (!ms || (tombstoneTtlMs > 0 && nowMs - ms > tombstoneTtlMs)) continue;
+              const prev = tombMap.get(id);
+              if (!prev || ms > prev.ms) {
+                tombMap.set(id, { ms, ts });
+              }
+            }
+          }
+
+          // 2. Build id maps
+          const localMap = new Map();
+          for (const item of (Array.isArray(safeLocal[col]) ? safeLocal[col] : [])) {
+            if (isPlainObject(item) && typeof item.id === 'string' && item.id) {
+              localMap.set(item.id, item);
+            }
+          }
+          const remoteMap = new Map();
+          for (const item of (Array.isArray(safeRemote[col]) ? safeRemote[col] : [])) {
+            if (isPlainObject(item) && typeof item.id === 'string' && item.id) {
+              remoteMap.set(item.id, item);
+            }
+          }
+
+          const allIds = [];
+          const seen = new Set();
+          for (const id of [...localMap.keys(), ...remoteMap.keys()]) {
+            if (!seen.has(id)) {
+              seen.add(id);
+              allIds.push(id);
+            }
+          }
+
+          for (const id of allIds) {
+            const loc = localMap.get(id);
+            const rem = remoteMap.get(id);
+            const tombEntry = tombMap.get(id);
+            const delMs = tombEntry ? tombEntry.ms : 0;
+
+            let winner = null;
+            let winnerMs = -1;
+            if (loc && rem) {
+              const locMs = parseIsoMs(loc.updatedAt);
+              const remMs = parseIsoMs(rem.updatedAt);
+              const sameContent = canonicalStableStringify(loc) === canonicalStableStringify(rem);
+              if (!sameContent) conflictsMerged += 1;
+              if (remMs > locMs) {
+                winner = rem;
+                winnerMs = remMs;
+              } else if (locMs > remMs) {
+                winner = loc;
+                winnerMs = locMs;
+              } else {
+                // Deterministic tie-breaker so both devices converge identically
+                winner = canonicalStableStringify(rem) > canonicalStableStringify(loc) ? rem : loc;
+                winnerMs = locMs;
+              }
+            } else if (loc) {
+              winner = loc;
+              winnerMs = parseIsoMs(loc.updatedAt);
+              if (delMs > 0) conflictsMerged += 1;
+            } else if (rem) {
+              winner = rem;
+              winnerMs = parseIsoMs(rem.updatedAt);
+              if (delMs > 0) conflictsMerged += 1;
+            }
+
+            if (winner) {
+              if (delMs > 0 && delMs > winnerMs) {
+                // Delete occurred strictly after latest modification => deletion wins
+                mergedTomb[col][id] = tombEntry.ts;
+              } else {
+                // Modification wins (or no tombstone) => keep entity and drop older tombstone
+                merged[col].push(deepCloneJson(winner));
+                tombMap.delete(id);
+              }
+            }
+          }
+
+          // Keep remaining tombstones (for items absent on both sides) so they propagate to a 3rd device
+          for (const [id, entry] of tombMap.entries()) {
+            mergedTomb[col][id] = entry.ts;
+          }
+        }
+
+        // Safety net: keep at least one category so UI never crashes if both sides deleted all categories
+        if (!merged.categories.length) {
+          const fallbackCat = (Array.isArray(safeLocal.categories) && safeLocal.categories[0])
+            || (Array.isArray(safeRemote.categories) && safeRemote.categories[0]);
+          if (isPlainObject(fallbackCat) && typeof fallbackCat.id === 'string') {
+            merged.categories.push(deepCloneJson(fallbackCat));
+            delete mergedTomb.categories[fallbackCat.id];
+          }
+        }
+
+        // Sort categories by order (tie-break by id) for consistent tab order
+        merged.categories.sort((a, b) => {
+          const od = (Number(a.order) || 0) - (Number(b.order) || 0);
+          return od !== 0 ? od : String(a.id).localeCompare(String(b.id));
+        });
+
+        // Weekly reviews merge by weekId key
+        const locReviews = isPlainObject(safeLocal.weeklyReviews) ? safeLocal.weeklyReviews : {};
+        const remReviews = isPlainObject(safeRemote.weeklyReviews) ? safeRemote.weeklyReviews : {};
+        const reviewKeys = new Set([...Object.keys(locReviews), ...Object.keys(remReviews)]);
+        for (const key of reviewKeys) {
+          const lr = isPlainObject(locReviews[key]) ? locReviews[key] : null;
+          const rr = isPlainObject(remReviews[key]) ? remReviews[key] : null;
+          if (lr && rr) {
+            const lMs = parseIsoMs(lr.updatedAt);
+            const rMs = parseIsoMs(rr.updatedAt);
+            if (canonicalStableStringify(lr) !== canonicalStableStringify(rr)) conflictsMerged += 1;
+            if (rMs > lMs) merged.weeklyReviews[key] = deepCloneJson(rr);
+            else if (lMs > rMs) merged.weeklyReviews[key] = deepCloneJson(lr);
+            else merged.weeklyReviews[key] = deepCloneJson(canonicalStableStringify(rr) > canonicalStableStringify(lr) ? rr : lr);
+          } else if (lr) {
+            merged.weeklyReviews[key] = deepCloneJson(lr);
+          } else if (rr) {
+            merged.weeklyReviews[key] = deepCloneJson(rr);
+          }
+        }
+
+        // Settings merge: compare shared settings updatedAt; ALWAYS preserve local calendarSync upload status metadata
+        const locSettings = normalizeSettings(safeLocal.settings);
+        const remSettings = normalizeSettings(safeRemote.settings);
+        const locSetMs = parseIsoMs(locSettings.updatedAt);
+        const remSetMs = parseIsoMs(remSettings.updatedAt);
+        const locSharedStr = canonicalStableStringify(getSharedSettingsObject(locSettings));
+        const remSharedStr = canonicalStableStringify(getSharedSettingsObject(remSettings));
+        let chosenSettings = locSettings;
+        if (remSharedStr !== locSharedStr) {
+          if (remSetMs > locSetMs) {
+            chosenSettings = remSettings;
+            conflictsMerged += 1;
+          } else if (locSetMs > remSetMs) {
+            chosenSettings = locSettings;
+            conflictsMerged += 1;
+          } else if (remSharedStr > locSharedStr) {
+            chosenSettings = remSettings;
+            conflictsMerged += 1;
+          }
+        }
+        const mergedCal = {
+          ...normalizeCalendarSyncSettings(chosenSettings.calendarSync),
+          lastSyncAt: locSettings.calendarSync.lastSyncAt || '',
+          lastSyncError: locSettings.calendarSync.lastSyncError || ''
+        };
+        merged.settings = {
+          autoMissDays: chosenSettings.autoMissDays,
+          calendarSync: mergedCal,
+          ...(chosenSettings.updatedAt ? { updatedAt: chosenSettings.updatedAt } : {})
+        };
+
+        // Deduplicate recurring task instances created independently on two devices
+        dedupeRecurringTasksInState(merged, { recordTombstones: true, nowIso });
+
+        const localKey = buildComparableStateKey(safeLocal);
+        const remoteKey = buildComparableStateKey(safeRemote);
+        const mergedKey = buildComparableStateKey(merged);
+
+        return {
+          state: merged,
+          changedFromLocal: mergedKey !== localKey,
+          changedFromRemote: mergedKey !== remoteKey,
+          conflictsMerged
+        };
       }
 
       function loadState() {
@@ -3075,7 +3865,8 @@
             tasks: parsed.tasks,
             recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
             weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {},
-            settings: normalizeSettings(parsed.settings)
+            settings: normalizeSettings(parsed.settings),
+            tombstones: normalizeTombstones(parsed.tombstones)
           };
           if (dedupeRecurringTasksInState(loaded)) {
             safeStorageSet(STORAGE_KEY, JSON.stringify(loaded));
@@ -3087,6 +3878,7 @@
       }
 
       let state = loadState();
+      let lastEntityFingerprints = snapshotEntityFingerprints(state);
       let currentWeekId = getISOWeekInfo(DEFAULT_TODAY).weekId;
       const ui = {
         activeTab: 'today',
@@ -3176,11 +3968,17 @@
       window.addEventListener('focus', () => {
         syncLiveToday();
         scheduleCalendarSync({ reason: 'focus', immediate: false });
+        if (cloudSyncMeta.enabled && cloudSyncMeta.initialized && Date.now() - lastCloudPullAttemptMs >= 3000) {
+          void runCloudSync({ reason: 'focus', pullFirst: true });
+        }
       });
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
           syncLiveToday();
           scheduleCalendarSync({ reason: 'visibility', immediate: false });
+          if (cloudSyncMeta.enabled && cloudSyncMeta.initialized && Date.now() - lastCloudPullAttemptMs >= 3000) {
+            void runCloudSync({ reason: 'visibility', pullFirst: true });
+          }
         }
       });
       window.addEventListener('online', () => {
@@ -3188,16 +3986,653 @@
           calSyncPendingOnline = false;
           scheduleCalendarSync({ reason: 'online', immediate: true });
         }
+        if (cloudSyncMeta.enabled && cloudSyncMeta.initialized) {
+          void runCloudSync({ reason: 'online', pullFirst: true });
+        }
+      });
+      window.addEventListener('offline', () => {
+        if (cloudSyncMeta.enabled && cloudSyncMeta.initialized) {
+          setCloudBadgeState('offline');
+          refreshCloudSyncSettingsUI();
+        }
       });
 
       let stateDataVersion = 0;
       let isSavingCalMetaOnly = false;
-      function persistState({ skipCalendarSync = false } = {}) {
+      function persistState({ skipCalendarSync = false, skipCloudSync = false, skipStamp = false } = {}) {
+        if (!skipStamp && !isSavingCalMetaOnly) {
+          lastEntityFingerprints = stampStateChanges(state, lastEntityFingerprints, new Date().toISOString());
+        } else {
+          lastEntityFingerprints = snapshotEntityFingerprints(state);
+        }
         stateDataVersion += 1;
         safeStorageSet(STORAGE_KEY, JSON.stringify(state));
         if (!skipCalendarSync && !isSavingCalMetaOnly) {
           scheduleCalendarSync({ reason: 'persist', immediate: false });
           rebuildWebNotificationTimers();
+        }
+        if (!skipCloudSync && !isSavingCalMetaOnly) {
+          scheduleCloudUpload({ reason: 'persist' });
+        }
+      }
+
+      // ---------------- Cloud Data Sync Engine ----------------
+      function createDefaultCloudSyncMeta() {
+        return {
+          enabled: false,
+          workerUrl: '',
+          initialized: false,
+          lastSyncedVersion: 0,
+          lastSyncedAt: '',
+          lastSyncedHash: '',
+          lastError: '',
+          pendingUpload: false
+        };
+      }
+
+      function loadCloudSyncMeta() {
+        const base = createDefaultCloudSyncMeta();
+        try {
+          const raw = safeStorageGet(CLOUD_SYNC_STORAGE);
+          if (!raw) return base;
+          const parsed = JSON.parse(raw);
+          if (!isPlainObject(parsed)) return base;
+          return {
+            enabled: Boolean(parsed.enabled),
+            workerUrl: normalizeWorkerUrl(parsed.workerUrl),
+            initialized: Boolean(parsed.initialized),
+            lastSyncedVersion: Number.isInteger(Number(parsed.lastSyncedVersion)) && Number(parsed.lastSyncedVersion) >= 0
+              ? Number(parsed.lastSyncedVersion)
+              : 0,
+            lastSyncedAt: typeof parsed.lastSyncedAt === 'string' ? parsed.lastSyncedAt : '',
+            lastSyncedHash: typeof parsed.lastSyncedHash === 'string' ? parsed.lastSyncedHash : '',
+            lastError: typeof parsed.lastError === 'string' ? parsed.lastError : '',
+            pendingUpload: Boolean(parsed.pendingUpload)
+          };
+        } catch {
+          return base;
+        }
+      }
+
+      let cloudSyncMeta = loadCloudSyncMeta();
+      let cloudSyncDebounceTimer = null;
+      let cloudSyncInFlight = false;
+      let cloudSyncQueuedOpts = null;
+      let lastCloudPullAttemptMs = 0;
+      let cloudBadgeKind = 'hidden';
+      let cloudMergedRevertTimer = null;
+      let deferredRenderPending = false;
+      let pendingCloudInitContext = null;
+
+      function saveCloudSyncMeta(patch) {
+        cloudSyncMeta = { ...cloudSyncMeta, ...patch };
+        safeStorageSet(CLOUD_SYNC_STORAGE, JSON.stringify(cloudSyncMeta));
+      }
+
+      function effectiveCloudWorkerUrl() {
+        return normalizeWorkerUrl(cloudSyncMeta.workerUrl) || normalizeWorkerUrl(getCalendarSettings().workerUrl) || '';
+      }
+
+      function buildCloudStatePayload(targetState = state) {
+        const normSettings = normalizeSettings(targetState && targetState.settings);
+        const sharedSettings = {
+          autoMissDays: normSettings.autoMissDays,
+          calendarSync: stripLocalCalMeta(normSettings.calendarSync),
+          ...(normSettings.updatedAt ? { updatedAt: normSettings.updatedAt } : {})
+        };
+        return {
+          categories: Array.isArray(targetState && targetState.categories) ? targetState.categories : [],
+          goals: Array.isArray(targetState && targetState.goals) ? targetState.goals : [],
+          tasks: Array.isArray(targetState && targetState.tasks) ? targetState.tasks : [],
+          recurringRules: Array.isArray(targetState && targetState.recurringRules) ? targetState.recurringRules : [],
+          weeklyReviews: isPlainObject(targetState && targetState.weeklyReviews) ? targetState.weeklyReviews : {},
+          settings: sharedSettings,
+          tombstones: normalizeTombstones(targetState && targetState.tombstones)
+        };
+      }
+
+      function isAnyModalOpen() {
+        return Array.from(document.querySelectorAll('.kb-modal-backdrop')).some(el => !el.hidden);
+      }
+
+      function isUserTypingQuickAdd() {
+        const active = document.activeElement;
+        return Boolean(active && active.id === 'quickAddInput' && active.value.trim());
+      }
+
+      function requestSmartRender() {
+        if (isAnyModalOpen() || isUserTypingQuickAdd()) {
+          deferredRenderPending = true;
+          return;
+        }
+        deferredRenderPending = false;
+        render();
+      }
+
+      function flushDeferredRender() {
+        if (!deferredRenderPending) return;
+        if (isAnyModalOpen() || isUserTypingQuickAdd()) return;
+        deferredRenderPending = false;
+        render();
+      }
+
+      function setCloudBadgeState(kind) {
+        cloudBadgeKind = kind;
+        clearTimeout(cloudMergedRevertTimer);
+        if (kind === 'merged') {
+          cloudMergedRevertTimer = setTimeout(() => {
+            if (cloudBadgeKind === 'merged' && cloudSyncMeta.enabled && cloudSyncMeta.initialized) {
+              cloudBadgeKind = 'synced';
+              refreshCloudSyncBadge();
+            }
+          }, 5000);
+        }
+        refreshCloudSyncBadge();
+      }
+
+      function refreshCloudSyncBadge() {
+        const badge = document.getElementById('cloudSyncBadge');
+        const textEl = document.getElementById('cloudSyncBadgeText');
+        if (!badge || !textEl) return;
+        if (!cloudSyncMeta.enabled || !cloudSyncMeta.initialized) {
+          badge.hidden = true;
+          return;
+        }
+        let kind = cloudBadgeKind;
+        if (kind === 'hidden') {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) kind = 'offline';
+          else if (cloudSyncInFlight) kind = 'syncing';
+          else if (cloudSyncMeta.lastError) kind = 'error';
+          else kind = 'synced';
+        }
+        badge.hidden = false;
+        badge.className = `kb-sync-badge is-${kind}`;
+        const labels = {
+          synced: '已同步',
+          syncing: '同步中',
+          offline: '离线',
+          merged: '冲突已合并',
+          error: '同步错误'
+        };
+        textEl.textContent = labels[kind] || '已同步';
+        badge.title = cloudSyncMeta.lastError
+          ? `云端同步异常：${cloudSyncMeta.lastError}（点击打开设置）`
+          : `云端同步 v${cloudSyncMeta.lastSyncedVersion || 0}（点击打开设置）`;
+      }
+
+      function applyCloudStateToLocal(remoteState, { skipCalendarSync = false } = {}) {
+        const localCal = normalizeCalendarSyncSettings(getCalendarSettings());
+        const remoteSettings = normalizeSettings(remoteState && remoteState.settings);
+        const mergedSettings = {
+          autoMissDays: remoteSettings.autoMissDays,
+          calendarSync: {
+            ...normalizeCalendarSyncSettings(remoteSettings.calendarSync),
+            lastSyncAt: localCal.lastSyncAt || '',
+            lastSyncError: localCal.lastSyncError || ''
+          },
+          ...(remoteSettings.updatedAt ? { updatedAt: remoteSettings.updatedAt } : {})
+        };
+        state = {
+          categories: Array.isArray(remoteState && remoteState.categories) && remoteState.categories.length
+            ? deepCloneJson(remoteState.categories)
+            : createCleanState().categories,
+          goals: Array.isArray(remoteState && remoteState.goals) ? deepCloneJson(remoteState.goals) : [],
+          tasks: Array.isArray(remoteState && remoteState.tasks) ? deepCloneJson(remoteState.tasks) : [],
+          recurringRules: Array.isArray(remoteState && remoteState.recurringRules) ? deepCloneJson(remoteState.recurringRules) : [],
+          weeklyReviews: isPlainObject(remoteState && remoteState.weeklyReviews) ? deepCloneJson(remoteState.weeklyReviews) : {},
+          settings: mergedSettings,
+          tombstones: normalizeTombstones(remoteState && remoteState.tombstones)
+        };
+        dedupeRecurringTasksInState(state);
+        persistState({ skipStamp: true, skipCloudSync: true, skipCalendarSync: true });
+        if (!skipCalendarSync) {
+          scheduleCalendarSync({ reason: 'cloud-pull', immediate: false });
+          rebuildWebNotificationTimers();
+        }
+        requestSmartRender();
+      }
+
+      function scheduleCloudUpload({ reason = 'auto' } = {}) {
+        if (!cloudSyncMeta.enabled || !cloudSyncMeta.initialized) return;
+        const payload = buildCloudStatePayload(state);
+        const nextHash = computePayloadHash(payload);
+        if (nextHash === cloudSyncMeta.lastSyncedHash && !cloudSyncMeta.pendingUpload) {
+          return;
+        }
+        saveCloudSyncMeta({ pendingUpload: true });
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setCloudBadgeState('offline');
+          refreshCloudSyncSettingsUI();
+          return;
+        }
+        clearTimeout(cloudSyncDebounceTimer);
+        cloudSyncDebounceTimer = setTimeout(() => {
+          void runCloudSync({ reason, pullFirst: false });
+        }, CLOUD_DEBOUNCE_MS);
+      }
+
+      async function cloudFetchJson(url, options = {}) {
+        const res = await fetch(url, options);
+        let data = {};
+        try { data = await res.json(); } catch {}
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      async function runCloudSync({ reason = 'auto', pullFirst = true, forceUpload = false, versionOnly = false } = {}) {
+        if (!cloudSyncMeta.enabled || !cloudSyncMeta.initialized) {
+          refreshCloudSyncBadge();
+          return { ok: false, disabled: true };
+        }
+        const workerUrl = effectiveCloudWorkerUrl();
+        const writeKey = getCalWriteKey();
+        if (!workerUrl || !writeKey) {
+          saveCloudSyncMeta({ lastError: '请先填写 Worker 地址与访问密钥' });
+          setCloudBadgeState('error');
+          refreshCloudSyncSettingsUI();
+          return { ok: false, error: '请先填写 Worker 地址与访问密钥' };
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setCloudBadgeState('offline');
+          refreshCloudSyncSettingsUI();
+          return { ok: false, offline: true };
+        }
+        if (cloudSyncInFlight) {
+          cloudSyncQueuedOpts = {
+            reason,
+            pullFirst: Boolean((cloudSyncQueuedOpts && cloudSyncQueuedOpts.pullFirst) || pullFirst),
+            forceUpload: Boolean((cloudSyncQueuedOpts && cloudSyncQueuedOpts.forceUpload) || forceUpload),
+            versionOnly: false
+          };
+          return { ok: false, busy: true };
+        }
+
+        cloudSyncInFlight = true;
+        lastCloudPullAttemptMs = Date.now();
+        setCloudBadgeState('syncing');
+        refreshCloudSyncSettingsUI();
+
+        try {
+          const authHeaders = { Authorization: `Bearer ${writeKey}` };
+
+          // Lightweight 30s version check when there are no local dirty changes
+          if (versionOnly && !cloudSyncMeta.pendingUpload && !forceUpload) {
+            const vRes = await cloudFetchJson(`${workerUrl}/api/state?versionOnly=1`, { headers: authHeaders });
+            if (!vRes.ok || !vRes.data.ok) {
+              const errMsg = vRes.status === 401 || vRes.status === 403
+                ? `访问密钥错误 (${vRes.status})`
+                : (vRes.data.error ? `拉取失败 (${vRes.status}): ${vRes.data.error}` : `拉取失败 (${vRes.status})`);
+              saveCloudSyncMeta({ lastError: errMsg });
+              setCloudBadgeState('error');
+              return { ok: false, status: vRes.status, error: errMsg };
+            }
+            if (vRes.data.version === cloudSyncMeta.lastSyncedVersion) {
+              if (cloudSyncMeta.lastError) saveCloudSyncMeta({ lastError: '' });
+              setCloudBadgeState('synced');
+              return { ok: true, unchanged: true, version: vRes.data.version };
+            }
+          }
+
+          let baseVersion = cloudSyncMeta.lastSyncedVersion || 0;
+          let needUpload = Boolean(forceUpload || cloudSyncMeta.pendingUpload);
+          let hadConflictMerge = false;
+          let remoteVersion = baseVersion;
+
+          if (pullFirst || !cloudSyncMeta.pendingUpload) {
+            const gRes = await cloudFetchJson(`${workerUrl}/api/state`, { headers: authHeaders });
+            if (!gRes.ok || !gRes.data.ok) {
+              const errMsg = gRes.status === 401 || gRes.status === 403
+                ? `访问密钥错误 (${gRes.status})`
+                : (gRes.data.error ? `拉取失败 (${gRes.status}): ${gRes.data.error}` : `拉取失败 (${gRes.status})`);
+              saveCloudSyncMeta({ lastError: errMsg });
+              setCloudBadgeState('error');
+              return { ok: false, status: gRes.status, error: errMsg };
+            }
+            remoteVersion = Number.isInteger(gRes.data.version) ? gRes.data.version : 0;
+            baseVersion = remoteVersion;
+
+            if (gRes.data.state) {
+              const merged = mergeKanbanStates(state, gRes.data.state);
+              if (merged.changedFromLocal) {
+                applyCloudStateToLocal(merged.state);
+              }
+              if (merged.changedFromRemote) {
+                needUpload = true;
+              }
+              if (merged.conflictsMerged > 0 && merged.changedFromLocal && merged.changedFromRemote) {
+                hadConflictMerge = true;
+              }
+            } else {
+              // Empty cloud store: upload local state
+              needUpload = true;
+            }
+          }
+
+          if (!needUpload) {
+            const cleanHash = computePayloadHash(buildCloudStatePayload(state));
+            saveCloudSyncMeta({
+              lastSyncedVersion: remoteVersion,
+              lastSyncedAt: new Date().toISOString(),
+              lastSyncedHash: cleanHash,
+              lastError: '',
+              pendingUpload: false
+            });
+            setCloudBadgeState(hadConflictMerge ? 'merged' : 'synced');
+            return { ok: true, version: remoteVersion };
+          }
+
+          // Upload with optimistic concurrency & up to 3 conflict-merge retries
+          for (let attempt = 0; attempt <= CLOUD_MAX_CONFLICT_RETRIES; attempt++) {
+            const payload = buildCloudStatePayload(state);
+            const bodyStr = JSON.stringify({ baseVersion, state: payload });
+            const byteLen = typeof TextEncoder !== 'undefined'
+              ? new TextEncoder().encode(bodyStr).byteLength
+              : bodyStr.length;
+            if (byteLen > CLOUD_MAX_BODY_BYTES) {
+              const msg = '数据体积超过 1.5MB 限制，请先导出备份并清理旧数据';
+              saveCloudSyncMeta({ lastError: msg });
+              setCloudBadgeState('error');
+              return { ok: false, error: msg };
+            }
+
+            const pRes = await cloudFetchJson(`${workerUrl}/api/state`, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${writeKey}`
+              },
+              body: bodyStr
+            });
+
+            if (pRes.ok && pRes.data.ok) {
+              const newVersion = pRes.data.version;
+              const newHash = computePayloadHash(payload);
+              saveCloudSyncMeta({
+                lastSyncedVersion: newVersion,
+                lastSyncedAt: pRes.data.updatedAt || new Date().toISOString(),
+                lastSyncedHash: newHash,
+                lastError: '',
+                pendingUpload: false
+              });
+              setCloudBadgeState((hadConflictMerge || attempt > 0) ? 'merged' : 'synced');
+              return { ok: true, version: newVersion, merged: hadConflictMerge || attempt > 0 };
+            }
+
+            if (pRes.status === 409) {
+              let conflictVersion = Number.isInteger(pRes.data.version) ? pRes.data.version : null;
+              let conflictState = pRes.data.state || null;
+              if (conflictVersion === null || !conflictState) {
+                const refRes = await cloudFetchJson(`${workerUrl}/api/state`, { headers: authHeaders });
+                if (!refRes.ok || !refRes.data.ok) {
+                  const errMsg = `冲突重拉失败 (${refRes.status})`;
+                  saveCloudSyncMeta({ lastError: errMsg });
+                  setCloudBadgeState('error');
+                  return { ok: false, error: errMsg };
+                }
+                conflictVersion = refRes.data.version;
+                conflictState = refRes.data.state;
+              }
+              hadConflictMerge = true;
+              if (conflictState) {
+                const merged = mergeKanbanStates(state, conflictState);
+                if (merged.changedFromLocal) {
+                  applyCloudStateToLocal(merged.state);
+                }
+                baseVersion = conflictVersion;
+                if (!merged.changedFromRemote) {
+                  const cleanHash = computePayloadHash(buildCloudStatePayload(state));
+                  saveCloudSyncMeta({
+                    lastSyncedVersion: conflictVersion,
+                    lastSyncedAt: new Date().toISOString(),
+                    lastSyncedHash: cleanHash,
+                    lastError: '',
+                    pendingUpload: false
+                  });
+                  setCloudBadgeState('merged');
+                  return { ok: true, version: conflictVersion, merged: true };
+                }
+              } else {
+                baseVersion = conflictVersion;
+              }
+              if (attempt < CLOUD_MAX_CONFLICT_RETRIES) continue;
+              const msg = '多端同时修改冲突次数超限，请稍后点「立即同步」';
+              saveCloudSyncMeta({ lastError: msg, pendingUpload: true });
+              setCloudBadgeState('error');
+              return { ok: false, status: 409, error: msg };
+            }
+
+            const errMsg = pRes.status === 401 || pRes.status === 403
+              ? `访问密钥错误 (${pRes.status})`
+              : (pRes.data.error ? `上传失败 (${pRes.status}): ${pRes.data.error}` : `上传失败 (${pRes.status})`);
+            saveCloudSyncMeta({ lastError: errMsg, pendingUpload: true });
+            setCloudBadgeState('error');
+            return { ok: false, status: pRes.status, error: errMsg };
+          }
+        } catch (err) {
+          const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+          const msg = isOffline ? '当前离线，联网后将自动补传' : (err && err.message ? `网络错误：${err.message}` : '网络错误，稍后重试');
+          saveCloudSyncMeta({ lastError: isOffline ? '' : msg });
+          setCloudBadgeState(isOffline ? 'offline' : 'error');
+          return { ok: false, offline: isOffline, error: msg };
+        } finally {
+          cloudSyncInFlight = false;
+          refreshCloudSyncSettingsUI();
+          if (cloudSyncQueuedOpts) {
+            const next = cloudSyncQueuedOpts;
+            cloudSyncQueuedOpts = null;
+            void runCloudSync(next);
+          }
+        }
+      }
+
+      async function beginCloudSyncSetup(targetWorkerUrl) {
+        const writeKey = getCalWriteKey();
+        if (!targetWorkerUrl || !writeKey) {
+          showToast('请先填写 Worker 地址与访问密钥');
+          return;
+        }
+        try {
+          const res = await cloudFetchJson(`${targetWorkerUrl}/api/state`, {
+            headers: { Authorization: `Bearer ${writeKey}` }
+          });
+          if (!res.ok || !res.data.ok) {
+            const msg = res.status === 401 || res.status === 403
+              ? `访问密钥错误 (${res.status})，无法开启云端同步`
+              : (res.data.error ? `连接失败 (${res.status}): ${res.data.error}` : `连接失败 (${res.status})`);
+            saveCloudSyncMeta({ lastError: msg });
+            refreshCloudSyncSettingsUI();
+            showToast(msg);
+            return;
+          }
+          pendingCloudInitContext = {
+            targetWorkerUrl,
+            remoteVersion: Number.isInteger(res.data.version) ? res.data.version : 0,
+            remoteState: res.data.state || null,
+            remoteUpdatedAt: res.data.updatedAt || ''
+          };
+          const localCount = Array.isArray(state.tasks) ? state.tasks.length : 0;
+          const remoteCount = pendingCloudInitContext.remoteState && Array.isArray(pendingCloudInitContext.remoteState.tasks)
+            ? pendingCloudInitContext.remoteState.tasks.length
+            : 0;
+          const summaryEl = document.getElementById('cloudInitSummary');
+          const downBtn = document.getElementById('cloudInitDownloadBtn');
+          if (pendingCloudInitContext.remoteVersion === 0 || !pendingCloudInitContext.remoteState) {
+            summaryEl.textContent = `当前本机有 ${localCount} 条任务；云端暂无数据。建议选择「以本机数据为准上传」完成初始化。`;
+            downBtn.disabled = true;
+            downBtn.style.opacity = '0.5';
+          } else {
+            const dtText = pendingCloudInitContext.remoteUpdatedAt
+              ? new Date(pendingCloudInitContext.remoteUpdatedAt).toLocaleString('zh-CN')
+              : '未知时间';
+            summaryEl.textContent = `当前本机：${localCount} 条任务；云端 v${pendingCloudInitContext.remoteVersion}（${dtText}）：${remoteCount} 条任务。请选择同步基准：`;
+            downBtn.disabled = false;
+            downBtn.style.opacity = '1';
+          }
+          document.getElementById('cloudInitModalBackdrop').hidden = false;
+        } catch {
+          showToast('连接 Worker 失败，请检查网络与地址');
+        }
+      }
+
+      async function completeCloudInitUpload() {
+        const ctx = pendingCloudInitContext;
+        if (!ctx) return;
+        const writeKey = getCalWriteKey();
+        if (!writeKey) {
+          showToast('访问密钥缺失');
+          return;
+        }
+        const uploadBtn = document.getElementById('cloudInitUploadBtn');
+        uploadBtn.disabled = true;
+        try {
+          const nowIso = new Date().toISOString();
+          stampAllEntitiesNow(state, nowIso);
+          persistState({ skipStamp: true, skipCloudSync: true, skipCalendarSync: true });
+          const payload = buildCloudStatePayload(state);
+          const bodyStr = JSON.stringify({ baseVersion: ctx.remoteVersion, state: payload });
+          const res = await cloudFetchJson(`${ctx.targetWorkerUrl}/api/state`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${writeKey}`
+            },
+            body: bodyStr
+          });
+          if (!res.ok || !res.data.ok) {
+            showToast(res.status === 409 ? '云端数据刚有更新，请重新开启同步后再选' : (res.data.error || `上传失败 (${res.status})`));
+            return;
+          }
+          pendingCloudInitContext = null;
+          saveCloudSyncMeta({
+            enabled: true,
+            workerUrl: ctx.targetWorkerUrl,
+            initialized: true,
+            lastSyncedVersion: res.data.version,
+            lastSyncedAt: res.data.updatedAt || nowIso,
+            lastSyncedHash: computePayloadHash(payload),
+            lastError: '',
+            pendingUpload: false
+          });
+          setCloudBadgeState('synced');
+          closeAllModals();
+          refreshCloudSyncSettingsUI();
+          showToast(`☁️ 云端同步已开启（已上传 v${res.data.version}）`);
+        } catch {
+          showToast('上传失败：网络错误');
+        } finally {
+          uploadBtn.disabled = false;
+        }
+      }
+
+      async function completeCloudInitDownload() {
+        const ctx = pendingCloudInitContext;
+        if (!ctx || !ctx.remoteState) {
+          showToast('云端暂无数据，无法覆盖本机');
+          return;
+        }
+        await exportBackupJson({
+          filename: `task-kanban-backup-before-cloud-${getLocalTodayYMD()}.json`,
+          silent: true
+        });
+        applyCloudStateToLocal(ctx.remoteState);
+        const cleanHash = computePayloadHash(buildCloudStatePayload(state));
+        pendingCloudInitContext = null;
+        saveCloudSyncMeta({
+          enabled: true,
+          workerUrl: ctx.targetWorkerUrl,
+          initialized: true,
+          lastSyncedVersion: ctx.remoteVersion,
+          lastSyncedAt: ctx.remoteUpdatedAt || new Date().toISOString(),
+          lastSyncedHash: cleanHash,
+          lastError: '',
+          pendingUpload: false
+        });
+        setCloudBadgeState('synced');
+        closeAllModals();
+        render();
+        refreshCloudSyncSettingsUI();
+        showToast(`☁️ 已自动备份本机并覆盖为云端数据 (v${ctx.remoteVersion})`);
+      }
+
+      async function refreshCloudSnapshotsList() {
+        const listEl = document.getElementById('cloudSnapshotList');
+        const hintEl = document.getElementById('cloudSnapshotsHint');
+        if (!listEl || !hintEl) return;
+        const workerUrl = effectiveCloudWorkerUrl();
+        const writeKey = getCalWriteKey();
+        if (!workerUrl || !writeKey) {
+          hintEl.textContent = '请先填写 Worker 地址与访问密钥。';
+          listEl.innerHTML = '';
+          return;
+        }
+        hintEl.textContent = '正在加载快照列表…';
+        try {
+          const res = await cloudFetchJson(`${workerUrl}/api/state/snapshots`, {
+            headers: { Authorization: `Bearer ${writeKey}` }
+          });
+          if (!res.ok || !res.data.ok) {
+            hintEl.textContent = res.status === 401 ? '访问密钥错误 (401)' : (res.data.error || `加载失败 (${res.status})`);
+            listEl.innerHTML = '';
+            return;
+          }
+          const snaps = Array.isArray(res.data.snapshots) ? res.data.snapshots : [];
+          if (!snaps.length) {
+            hintEl.textContent = `当前版本 v${res.data.currentVersion || 0}，暂无历史快照。`;
+            listEl.innerHTML = '';
+            return;
+          }
+          hintEl.textContent = `当前版本 v${res.data.currentVersion || 0} · 共 ${snaps.length} 份历史快照：`;
+          listEl.innerHTML = snaps.map(s => {
+            const dt = s.savedAt ? new Date(s.savedAt).toLocaleString('zh-CN') : (s.updatedAt || '');
+            const kb = Math.max(1, Math.round((Number(s.sizeBytes) || 0) / 1024));
+            return `
+              <div class="kb-snapshot-row">
+                <div class="kb-snapshot-meta">
+                  <strong>v${Number(s.version)} · 约 ${kb} KB</strong>
+                  <span style="color:var(--kb-muted);font-size:11px;">备份于 ${esc(dt)}</span>
+                </div>
+                <button class="kb-btn kb-btn-sm" type="button" data-restore-version="${Number(s.version)}">恢复此版本</button>
+              </div>
+            `;
+          }).join('');
+        } catch {
+          hintEl.textContent = '加载失败：网络错误';
+          listEl.innerHTML = '';
+        }
+      }
+
+      async function restoreCloudSnapshot(version) {
+        const workerUrl = effectiveCloudWorkerUrl();
+        const writeKey = getCalWriteKey();
+        if (!workerUrl || !writeKey) return;
+        await exportBackupJson({
+          filename: `task-kanban-backup-before-restore-${getLocalTodayYMD()}.json`,
+          silent: true
+        });
+        try {
+          const res = await cloudFetchJson(`${workerUrl}/api/state/restore/${version}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${writeKey}` }
+          });
+          if (!res.ok || !res.data.ok || !res.data.state) {
+            showToast(res.data.error || `恢复失败 (${res.status})`);
+            return;
+          }
+          applyCloudStateToLocal(res.data.state);
+          const cleanHash = computePayloadHash(buildCloudStatePayload(state));
+          saveCloudSyncMeta({
+            lastSyncedVersion: res.data.version,
+            lastSyncedAt: res.data.updatedAt || new Date().toISOString(),
+            lastSyncedHash: cleanHash,
+            lastError: '',
+            pendingUpload: false
+          });
+          setCloudBadgeState('synced');
+          refreshCloudSyncSettingsUI();
+          void refreshCloudSnapshotsList();
+          render();
+          showToast(`已恢复历史快照 v${version}（新版本 v${res.data.version}）`);
+        } catch {
+          showToast('恢复失败：网络错误');
         }
       }
 
@@ -5871,6 +7306,7 @@
                            title="${t.pinned ? '取消今日重点（重点任务置顶优先执行）' : '设为当日重点并置顶排序'}"
                            aria-pressed="${Boolean(t.pinned)}"
                          >${t.pinned ? '★ 已设重点' : '☆ 设为重点'}</button>`}
+                    <button class="kb-status-cycle-btn" type="button" data-action="open-schedule" data-id="${esc(t.id)}" title="移动或改期到其他日期 / 灵感池" aria-label="移动或改期" style="opacity:1;">📅 改期</button>
                     <button class="kb-icon-btn" type="button" data-action="edit-task" data-id="${esc(t.id)}" title="编辑任务详情" aria-label="编辑任务详情">${iconEdit(13)}</button>
                   </div>
                 </div>
@@ -6014,6 +7450,7 @@
                 ${calSynced ? `<span class="kb-cal-mini" title="${esc(calMiniTitle)}">${calAlarm !== null ? '🔔' : '📅'}</span>` : ''}
                 ${t.ruleId ? `<span class="kb-repeat-mini" title="周期打卡任务">🔁</span>` : ''}
                 ${t.pinned && !isMissed ? `<span class="kb-star-mini" title="当日重点任务（置顶）">★</span>` : ''}
+                <button class="kb-card-move-btn" type="button" data-action="open-schedule" data-id="${esc(t.id)}" title="移动到… / 改期" aria-label="移动到… / 改期">⇄</button>
               </span>
             </div>
           </div>
@@ -6353,9 +7790,11 @@
         hideHoverPopover();
         hideFloatingMenu();
         confirmCallback = null;
+        pendingCloudInitContext = null;
         document.querySelectorAll('.kb-modal-backdrop').forEach(el => {
           el.hidden = true;
         });
+        flushDeferredRender();
       }
 
       function populateTaskModalDropdowns(selectedCatId, selectedGoalId) {
@@ -6953,14 +8392,36 @@
       let activeScheduleTaskId = null;
       function openScheduleModal(taskId) {
         hideHoverPopover();
+        hideFloatingMenu();
         const task = state.tasks.find(t => t.id === taskId);
         if (!task) return;
         activeScheduleTaskId = taskId;
-        document.getElementById('scheduleTaskPreview').textContent = task.title;
+        const statusHint = task.date ? `（当前：${formatMonthDayDot(task.date)}）` : '（当前：灵感池）';
+        document.getElementById('scheduleTaskPreview').textContent = `${task.title} ${statusHint}`;
+
+        const todayYmd = DEFAULT_TODAY;
+        const tomorrowYmd = addDaysYMD(DEFAULT_TODAY, 1);
+        const quickEl = document.getElementById('scheduleQuickButtons');
+        if (quickEl) {
+          quickEl.innerHTML = `
+            <button class="kb-btn" type="button" data-pick-schedule-date="${esc(todayYmd)}" ${task.date === todayYmd ? 'disabled style="opacity:0.55;"' : ''}>
+              今天 (${formatMonthDayDot(todayYmd)})
+            </button>
+            <button class="kb-btn" type="button" data-pick-schedule-date="${esc(tomorrowYmd)}" ${task.date === tomorrowYmd ? 'disabled style="opacity:0.55;"' : ''}>
+              明天 (${formatMonthDayDot(tomorrowYmd)})
+            </button>
+            ${task.date
+              ? `<button class="kb-btn" type="button" data-pick-schedule-backlog="1" style="grid-column:span 2;">⚡ 移回灵感池</button>`
+              : ''}
+          `;
+        }
+        const dateInput = document.getElementById('scheduleCustomDateInput');
+        if (dateInput) dateInput.value = task.date || todayYmd;
+
         const weekDates = getWeekDates(ui.activeWeekId);
         document.getElementById('scheduleDayButtons').innerHTML = weekDates.map((ymd, idx) => `
-          <button class="kb-btn" type="button" data-pick-schedule-date="${esc(ymd)}" style="text-align:left;font-size:12.5px;">
-            ${WEEKDAYS_MON_FIRST[idx].zh} (${formatMonthDayDot(ymd)})
+          <button class="kb-btn" type="button" data-pick-schedule-date="${esc(ymd)}" style="text-align:left;font-size:12.5px;${task.date === ymd ? 'opacity:0.55;' : ''}" ${task.date === ymd ? 'disabled' : ''}>
+            ${WEEKDAYS_MON_FIRST[idx].zh} (${formatMonthDayDot(ymd)})${ymd === todayYmd ? ' · 今天' : ''}
           </button>
         `).join('');
         document.getElementById('scheduleModalBackdrop').hidden = false;
@@ -7191,11 +8652,55 @@
         }
       }
 
+      function refreshCloudSyncSettingsUI() {
+        const hasKey = Boolean(getCalWriteKey());
+        const keyStatus = document.getElementById('cloudWriteKeyStatus');
+        if (keyStatus) keyStatus.textContent = hasKey ? '已保存 ●●●●' : '未设置';
+
+        const statusEl = document.getElementById('cloudSyncStatusText');
+        const errEl = document.getElementById('cloudSyncErrorText');
+        const syncNowBtn = document.getElementById('cloudSyncNowBtn');
+        const resetBaseBtn = document.getElementById('cloudResetBaseBtn');
+        if (syncNowBtn) syncNowBtn.disabled = cloudSyncInFlight;
+        if (resetBaseBtn) resetBaseBtn.hidden = !cloudSyncMeta.initialized;
+
+        if (statusEl) {
+          if (!cloudSyncMeta.enabled) {
+            statusEl.textContent = '同步已关闭';
+          } else if (!cloudSyncMeta.initialized) {
+            statusEl.textContent = '待选择同步基准（保存设置后选择）';
+          } else if (cloudSyncInFlight) {
+            statusEl.textContent = '正在同步…';
+          } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            statusEl.textContent = cloudSyncMeta.pendingUpload ? '离线（有待补传修改）' : '当前离线';
+          } else if (cloudSyncMeta.lastSyncedAt) {
+            const dt = new Date(cloudSyncMeta.lastSyncedAt);
+            const timeText = Number.isNaN(dt.getTime()) ? cloudSyncMeta.lastSyncedAt : dt.toLocaleString('zh-CN');
+            const pendingSuffix = cloudSyncMeta.pendingUpload ? ' · 待上传' : '';
+            statusEl.textContent = `已同步 v${cloudSyncMeta.lastSyncedVersion || 0} · ${timeText}${pendingSuffix}`;
+          } else {
+            statusEl.textContent = `已启用（v${cloudSyncMeta.lastSyncedVersion || 0}）`;
+          }
+        }
+        if (errEl) {
+          if (cloudSyncMeta.lastError) {
+            errEl.textContent = cloudSyncMeta.lastError;
+            errEl.hidden = false;
+          } else {
+            errEl.textContent = '';
+            errEl.hidden = true;
+          }
+        }
+        refreshCloudSyncBadge();
+      }
+
       function refreshCalSettingsUI() {
         const cal = getCalendarSettings();
         const hasKey = Boolean(getCalWriteKey());
         const keyStatus = document.getElementById('calWriteKeyStatus');
         if (keyStatus) keyStatus.textContent = hasKey ? '已保存 ●●●●' : '未设置';
+        const cloudKeyStatus = document.getElementById('cloudWriteKeyStatus');
+        if (cloudKeyStatus) cloudKeyStatus.textContent = hasKey ? '已保存 ●●●●' : '未设置';
         refreshCalNotifyPermUI();
         refreshCalStatusUI();
       }
@@ -7221,6 +8726,12 @@
         const days = (state.settings && state.settings.autoMissDays) || 0;
         document.getElementById('autoMissDaysSelect').value = String(days);
         updateAutoMissPreviewHint();
+
+        const cloudUrlEl = document.getElementById('cloudWorkerUrlInput');
+        document.getElementById('cloudSyncEnabledInput').checked = Boolean(cloudSyncMeta.enabled);
+        if (cloudUrlEl) cloudUrlEl.value = cloudSyncMeta.workerUrl || '';
+        document.getElementById('cloudWriteKeyInput').value = '';
+        refreshCloudSyncSettingsUI();
 
         const cal = getCalendarSettings();
         document.getElementById('calSyncEnabledInput').checked = Boolean(cal.enabled);
@@ -7249,10 +8760,104 @@
         render();
       });
 
+      document.getElementById('cloudSyncBadge').addEventListener('click', () => {
+        openSettingsModal();
+        setTimeout(() => {
+          document.getElementById('cloudSyncSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 40);
+      });
+
       document.getElementById('settingsBtn').addEventListener('click', openSettingsModal);
       document.getElementById('settingsModalClose').addEventListener('click', closeAllModals);
       document.getElementById('settingsCancelBtn').addEventListener('click', closeAllModals);
       document.getElementById('autoMissDaysSelect').addEventListener('change', updateAutoMissPreviewHint);
+      document.getElementById('cloudClearKeyBtn').addEventListener('click', () => {
+        setCalWriteKey('');
+        document.getElementById('cloudWriteKeyInput').value = '';
+        document.getElementById('calWriteKeyInput').value = '';
+        refreshCloudSyncSettingsUI();
+        refreshCalSettingsUI();
+        showToast('已清除本地保存的访问密钥');
+      });
+      document.getElementById('cloudSyncNowBtn').addEventListener('click', () => {
+        const rawCloudUrl = document.getElementById('cloudWorkerUrlInput').value.trim();
+        const rawCalUrl = document.getElementById('calWorkerUrlInput').value.trim();
+        const normCloudUrl = normalizeWorkerUrl(rawCloudUrl);
+        if (rawCloudUrl && !normCloudUrl) {
+          showToast('云端 Worker 地址必须以 https:// 开头');
+          return;
+        }
+        const effectiveUrl = normCloudUrl || normalizeWorkerUrl(rawCalUrl) || normalizeWorkerUrl(getCalendarSettings().workerUrl);
+        const enteredKey = document.getElementById('cloudWriteKeyInput').value.trim() || document.getElementById('calWriteKeyInput').value.trim();
+        if (enteredKey) {
+          setCalWriteKey(enteredKey);
+          document.getElementById('cloudWriteKeyInput').value = '';
+          document.getElementById('calWriteKeyInput').value = '';
+        }
+        if (!effectiveUrl || !getCalWriteKey()) {
+          showToast('请先填写 Worker 地址与访问密钥');
+          return;
+        }
+        if (!cloudSyncMeta.initialized) {
+          void beginCloudSyncSetup(effectiveUrl);
+          return;
+        }
+        saveCloudSyncMeta({ workerUrl: normCloudUrl, enabled: true });
+        void runCloudSync({ reason: 'manual', pullFirst: true, forceUpload: false }).then(res => {
+          if (res && res.ok) showToast(res.merged ? '冲突已合并并同步' : '云端同步成功');
+          else if (res && res.error) showToast(res.error);
+        });
+      });
+      document.getElementById('cloudResetBaseBtn').addEventListener('click', () => {
+        const rawCloudUrl = document.getElementById('cloudWorkerUrlInput').value.trim();
+        const normCloudUrl = normalizeWorkerUrl(rawCloudUrl);
+        const effectiveUrl = normCloudUrl || normalizeWorkerUrl(document.getElementById('calWorkerUrlInput').value.trim()) || effectiveCloudWorkerUrl();
+        const enteredKey = document.getElementById('cloudWriteKeyInput').value.trim() || document.getElementById('calWriteKeyInput').value.trim();
+        if (enteredKey) {
+          setCalWriteKey(enteredKey);
+          document.getElementById('cloudWriteKeyInput').value = '';
+          document.getElementById('calWriteKeyInput').value = '';
+        }
+        if (!effectiveUrl || !getCalWriteKey()) {
+          showToast('请先填写 Worker 地址与访问密钥');
+          return;
+        }
+        void beginCloudSyncSetup(effectiveUrl);
+      });
+      document.getElementById('cloudSnapshotsDetails').addEventListener('toggle', e => {
+        if (e.target.open) void refreshCloudSnapshotsList();
+      });
+      document.getElementById('cloudRefreshSnapshotsBtn').addEventListener('click', () => {
+        void refreshCloudSnapshotsList();
+      });
+      document.getElementById('cloudSnapshotList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-restore-version]');
+        if (!btn) return;
+        const ver = Number(btn.dataset.restoreVersion);
+        if (!Number.isInteger(ver) || ver < 1) return;
+        openConfirmModal(
+          `恢复历史快照 v${ver}`,
+          `恢复前会自动下载一份本机 JSON 备份，并将云端快照 v${ver} 设为新版本覆盖当前数据（原当前版本也会保留在快照中）。确定继续吗？`,
+          '备份并恢复',
+          () => { void restoreCloudSnapshot(ver); }
+        );
+      });
+      document.getElementById('cloudInitModalClose').addEventListener('click', () => {
+        pendingCloudInitContext = null;
+        document.getElementById('cloudInitModalBackdrop').hidden = true;
+        flushDeferredRender();
+      });
+      document.getElementById('cloudInitCancelBtn').addEventListener('click', () => {
+        pendingCloudInitContext = null;
+        document.getElementById('cloudInitModalBackdrop').hidden = true;
+        flushDeferredRender();
+      });
+      document.getElementById('cloudInitUploadBtn').addEventListener('click', () => {
+        void completeCloudInitUpload();
+      });
+      document.getElementById('cloudInitDownloadBtn').addEventListener('click', () => {
+        void completeCloudInitDownload();
+      });
       document.getElementById('calCategoryChecks').addEventListener('change', e => {
         const label = e.target.closest('.kb-cal-cat-chip');
         if (label) label.classList.toggle('checked', e.target.checked);
@@ -7260,7 +8865,9 @@
       document.getElementById('calClearKeyBtn').addEventListener('click', () => {
         setCalWriteKey('');
         document.getElementById('calWriteKeyInput').value = '';
+        document.getElementById('cloudWriteKeyInput').value = '';
         refreshCalSettingsUI();
+        refreshCloudSyncSettingsUI();
         showToast('已清除本地保存的写入密钥');
       });
       document.getElementById('calNotifyPermBtn').addEventListener('click', async () => {
@@ -7333,6 +8940,7 @@
         e.preventDefault();
         const days = Number(document.getElementById('autoMissDaysSelect').value) || 0;
         const prevCal = getCalendarSettings();
+        const prevSettingsUpdatedAt = state.settings && state.settings.updatedAt;
         const wasEnabled = Boolean(prevCal.enabled);
         const nextEnabled = document.getElementById('calSyncEnabledInput').checked;
         const rawWorkerUrl = document.getElementById('calWorkerUrlInput').value.trim();
@@ -7342,15 +8950,26 @@
           document.getElementById('calWorkerUrlInput').focus();
           return;
         }
-        const enteredKey = document.getElementById('calWriteKeyInput').value.trim();
+        const rawCloudUrl = document.getElementById('cloudWorkerUrlInput').value.trim();
+        const normCloudUrl = normalizeWorkerUrl(rawCloudUrl);
+        if (rawCloudUrl && !normCloudUrl) {
+          showToast('云端 Worker 地址必须以 https:// 开头');
+          document.getElementById('cloudWorkerUrlInput').focus();
+          return;
+        }
+        const nextCloudEnabled = document.getElementById('cloudSyncEnabledInput').checked;
+        const enteredKey = document.getElementById('cloudWriteKeyInput').value.trim() || document.getElementById('calWriteKeyInput').value.trim();
         if (enteredKey) {
           setCalWriteKey(enteredKey);
         }
         const selectedCats = Array.from(document.querySelectorAll('#calCategoryChecks input:checked')).map(i => i.value);
         const nextFeedId = (nextEnabled && !prevCal.feedId) ? generateRandomFeedId() : prevCal.feedId;
 
+        const prevEffectiveCloudUrl = effectiveCloudWorkerUrl();
+        const nextEffectiveCloudUrl = normCloudUrl || normalizedUrl;
         state.settings = normalizeSettings({
           autoMissDays: days,
+          ...(prevSettingsUpdatedAt ? { updatedAt: prevSettingsUpdatedAt } : {}),
           calendarSync: {
             ...prevCal,
             enabled: nextEnabled,
@@ -7364,8 +8983,15 @@
             webNotify: document.getElementById('calWebNotifyInput').checked
           }
         });
+        const cloudUrlChanged = Boolean(cloudSyncMeta.initialized && nextEffectiveCloudUrl && nextEffectiveCloudUrl !== prevEffectiveCloudUrl);
+        if (cloudUrlChanged) {
+          saveCloudSyncMeta({ workerUrl: normCloudUrl, initialized: false, lastSyncedVersion: 0, lastSyncedHash: '', lastError: '' });
+        } else {
+          saveCloudSyncMeta({ workerUrl: normCloudUrl });
+        }
+
         const closed = applyAutoMissPolicy(DEFAULT_TODAY);
-        persistState({ skipCalendarSync: true });
+        persistState({ skipCalendarSync: true, skipCloudSync: true });
         rebuildWebNotificationTimers();
         closeAllModals();
         render();
@@ -7376,6 +9002,26 @@
           void performCalendarUpload({ force: true, clearOnly: true });
         } else if (nextEnabled) {
           scheduleCalendarSync({ reason: 'settings', immediate: true, force: true });
+        }
+
+        if (nextCloudEnabled) {
+          if (!nextEffectiveCloudUrl || !getCalWriteKey()) {
+            saveCloudSyncMeta({ enabled: false, lastError: '请先填写 Worker 地址与访问密钥' });
+            refreshCloudSyncBadge();
+            showToast('设置已保存，但云端同步需先填写 Worker 地址与访问密钥');
+            return;
+          }
+          if (!cloudSyncMeta.initialized) {
+            void beginCloudSyncSetup(nextEffectiveCloudUrl);
+            return;
+          }
+          saveCloudSyncMeta({ enabled: true, lastError: '' });
+          refreshCloudSyncBadge();
+          void runCloudSync({ reason: 'settings', pullFirst: true });
+        } else {
+          clearTimeout(cloudSyncDebounceTimer);
+          saveCloudSyncMeta({ enabled: false, pendingUpload: false, lastError: '' });
+          setCloudBadgeState('hidden');
         }
 
         if (closed.length) {
@@ -7392,16 +9038,19 @@
       document.getElementById('confirmModalClose').addEventListener('click', () => {
         confirmCallback = null;
         document.getElementById('confirmModalBackdrop').hidden = true;
+        flushDeferredRender();
       });
       document.getElementById('confirmCancelBtn').addEventListener('click', () => {
         confirmCallback = null;
         document.getElementById('confirmModalBackdrop').hidden = true;
+        flushDeferredRender();
       });
       document.getElementById('confirmOkBtn').addEventListener('click', () => {
         const fn = confirmCallback;
         confirmCallback = null;
         document.getElementById('confirmModalBackdrop').hidden = true;
         if (typeof fn === 'function') fn();
+        flushDeferredRender();
       });
 
       document.getElementById('shortcutsBtn').addEventListener('click', openShortcutsModal);
@@ -7422,29 +9071,37 @@
         safeStorageSet(THEME_KEY, nextDark ? 'dark' : 'light');
       });
 
-      document.getElementById('exportBtn').addEventListener('click', async () => {
+      async function exportBackupJson({ filename = `task-kanban-backup-${ui.activeWeekId}.json`, silent = false } = {}) {
         const payload = JSON.stringify({ exportedAt: new Date().toISOString(), ...state }, null, 2);
         try {
           const blob = new Blob([payload], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `task-kanban-backup-${ui.activeWeekId}.json`;
+          a.download = filename;
           document.body.appendChild(a);
           a.click();
           a.remove();
           URL.revokeObjectURL(url);
-          showToast('数据备份已导出');
+          if (!silent) showToast('数据备份已导出');
+          return true;
         } catch {
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(payload);
-              showToast('当前环境限制文件下载，已将备份 JSON 复制到剪贴板');
-              return;
-            }
-          } catch {}
-          showToast('当前预览环境不支持直接下载文件，请下载本地 HTML 后导出');
+          if (!silent) {
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(payload);
+                showToast('当前环境限制文件下载，已将备份 JSON 复制到剪贴板');
+                return true;
+              }
+            } catch {}
+            showToast('当前预览环境不支持直接下载文件，请下载本地 HTML 后导出');
+          }
+          return false;
         }
+      }
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        void exportBackupJson();
       });
 
       document.getElementById('importBtn').addEventListener('click', () => {
@@ -7470,7 +9127,8 @@
               tasks: parsed.tasks,
               recurringRules: Array.isArray(parsed.recurringRules) ? parsed.recurringRules : [],
               weeklyReviews: parsed.weeklyReviews && typeof parsed.weeklyReviews === 'object' ? parsed.weeklyReviews : {},
-              settings: importedSettings
+              settings: importedSettings,
+              tombstones: normalizeTombstones(parsed.tombstones)
             };
             dedupeRecurringTasksInState(state);
             persistState();
@@ -7785,9 +9443,16 @@
         }
       });
 
-      // Hover Popover for Board Cards
+      mainContentEl.addEventListener('focusout', e => {
+        if (e.target && e.target.id === 'quickAddInput') {
+          setTimeout(flushDeferredRender, 0);
+        }
+      });
+
+      // Hover Popover for Board Cards (desktop hover devices only)
+      const supportsHover = () => typeof window.matchMedia !== 'function' || window.matchMedia('(hover: hover)').matches;
       mainContentEl.addEventListener('mouseover', e => {
-        if (ui.dragTaskId) return;
+        if (ui.dragTaskId || !supportsHover()) return;
         const card = e.target.closest('[data-hover-task-id]');
         if (!card) return;
         if (card.contains(e.relatedTarget)) return;
@@ -8656,8 +10321,34 @@
         showToast(`已添加周期规则「${title}」`);
       });
 
-      // Schedule Quick Modal
+      // Move / Reschedule Quick Modal
       document.getElementById('scheduleModalClose').addEventListener('click', closeAllModals);
+      document.getElementById('scheduleQuickButtons').addEventListener('click', e => {
+        if (!activeScheduleTaskId) return;
+        const backlogBtn = e.target.closest('[data-pick-schedule-backlog]');
+        if (backlogBtn) {
+          moveTaskToBacklog(activeScheduleTaskId);
+          activeScheduleTaskId = null;
+          closeAllModals();
+          return;
+        }
+        const btn = e.target.closest('[data-pick-schedule-date]');
+        if (!btn) return;
+        scheduleTaskToDate(activeScheduleTaskId, btn.dataset.pickScheduleDate);
+        activeScheduleTaskId = null;
+        closeAllModals();
+      });
+      document.getElementById('scheduleApplyDateBtn').addEventListener('click', () => {
+        if (!activeScheduleTaskId) return;
+        const input = document.getElementById('scheduleCustomDateInput');
+        if (!input || hasPartialBadInput(input) || !/^\d{4}-\d{2}-\d{2}$/.test(input.value)) {
+          showToast('请选择有效日期');
+          return;
+        }
+        scheduleTaskToDate(activeScheduleTaskId, input.value);
+        activeScheduleTaskId = null;
+        closeAllModals();
+      });
       document.getElementById('scheduleDayButtons').addEventListener('click', e => {
         const btn = e.target.closest('[data-pick-schedule-date]');
         if (!btn || !activeScheduleTaskId) return;
@@ -8800,8 +10491,17 @@
       // Initial auto-miss check (once on load) & render
       const startupAutoClosed = applyAutoMissPolicy(DEFAULT_TODAY);
       render();
+      refreshCloudSyncBadge();
       rebuildWebNotificationTimers();
       scheduleCalendarSync({ reason: 'startup', immediate: false });
+      if (cloudSyncMeta.enabled && cloudSyncMeta.initialized) {
+        void runCloudSync({ reason: 'startup', pullFirst: true });
+      }
+      setInterval(() => {
+        if (!document.hidden && cloudSyncMeta.enabled && cloudSyncMeta.initialized) {
+          void runCloudSync({ reason: 'poll', versionOnly: true });
+        }
+      }, CLOUD_POLL_INTERVAL_MS);
       if (startupAutoClosed.length) {
         showToast(`已自动将 ${startupAutoClosed.length} 项长期逾期任务标记为未完成`, {
           undoLabel: '撤销',
