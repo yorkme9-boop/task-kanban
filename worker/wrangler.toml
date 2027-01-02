@@ -19,10 +19,13 @@ new_sqlite_classes = ["KanbanStore"]
 
 # 预览环境：供分支预览前端测试使用，拥有独立 Durable Object，不碰正式看板数据
 # 部署前需单独设置密钥：npx wrangler secret put WRITE_KEY --env preview
-# 注意：下方 CAL_FEEDS 暂复用正式 KV id（避免阻塞部署）；若需在预览环境测试 ICS 写入，
-# 请先执行 `npx wrangler kv namespace create CAL_FEEDS --env preview` 并替换为新建的预览 KV id。
+# CAL_FEEDS 暂复用正式 KV id，并通过 KV_PREFIX="preview:" 给所有 KV key 加前缀实现逻辑隔离，避免覆盖正式 ICS。
+# 若需完全物理隔离，也可另行执行 `npx wrangler kv namespace create CAL_FEEDS --env preview` 并替换下方 id（届时可移除 KV_PREFIX）。
 [env.preview]
 name = "task-kanban-cal-sync-preview"
+
+[env.preview.vars]
+KV_PREFIX = "preview:"
 
 [[env.preview.kv_namespaces]]
 binding = "CAL_FEEDS"

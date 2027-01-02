@@ -8,9 +8,9 @@
 
 ### 云端数据同步（均需 `Authorization: Bearer <WRITE_KEY>`）
 - `GET /api/state`：返回 `{ ok, version, updatedAt, state }`（无数据时 `version: 0, state: null`）；支持 `?versionOnly=1` 轻量轮询（仅返回 `{ ok, version, updatedAt }`）。
-- `PUT /api/state`：请求体 `{ baseVersion, state }`（上限约 1.5 MB，基本结构校验）。`baseVersion` 等于当前版本时写入并将 `version + 1`，写入前自动将旧版本存入快照表（保留最近 20 份）；否则返回 `409` 及当前 `{ version, updatedAt, state }` 供前端合并重试。
+- `PUT /api/state`：请求体 `{ baseVersion, state }`（上限约 1.5 MB，基本结构校验）。`baseVersion` 等于当前版本时写入并将 `version + 1`；否则返回 `409` 及当前 `{ version, updatedAt, state }` 供前端合并重试。**快照策略**（最多保留最近 20 份）：仅在以下任一条件满足时才保存旧版本快照——(a) 距最近一份快照 `saved_at` ≥ 10 分钟（含尚无快照时），(b) 本次写入使 `tasks` 数量减少 ≥ 5 条或 ≥ 20%（防批量误删），(c) 执行 `restore` 恢复操作前。
 - `GET /api/state/snapshots`：返回 `{ ok, currentVersion, snapshots: [{ version, updatedAt, savedAt, sizeBytes }] }`（按版本倒序）。
-- `POST /api/state/restore/:version`：将指定快照恢复为新版本（`currentVersion + 1`，当前版本也会先备份进快照表），返回 `{ ok, version, restoredFrom, updatedAt, state }`。
+- `POST /api/state/restore/:version`：将指定快照恢复为新版本（`currentVersion + 1`，恢复前会无条件将当前版本备份进快照表），返回 `{ ok, version, restoredFrom, updatedAt, state }`。
 
 ### 日历 ICS 订阅（保持向后兼容）
 - `PUT /api/feed/:feedId`（`Authorization: Bearer <WRITE_KEY>`）：覆盖写入精简任务事件（body ≤ 256 KB，events ≤ 2000 条），首次写入自动生成随机 `readToken` 并返回订阅地址。
@@ -24,7 +24,8 @@
 ## 2. 预览环境部署（`[env.preview]`，不碰正式数据）
 `wrangler.toml` 已配置 `[env.preview]`（名称 `task-kanban-cal-sync-preview`），使用独立的 Durable Object 命名空间。
 
-> 注意：预览环境的 `CAL_FEEDS` KV 暂复用正式 KV id（仅云端同步完全隔离）。若需在预览环境测试 ICS 写入，请先执行 `npx wrangler kv namespace create CAL_FEEDS --env preview` 并替换 `wrangler.toml` 中 `[[env.preview.kv_namespaces]]` 的 `id`。
+- **KV 隔离（`KV_PREFIX`）**：Worker 读取可选环境变量 `KV_PREFIX`，给所有 `CAL_FEEDS` 的 `get`/`put`/`delete` key（`feed:*` 与 `token:*`）加前缀。`[env.preview.vars]` 设 `KV_PREFIX = "preview:"`，正式环境为空（兼容旧 key 不变），因此即便预览站导入正式备份并复用同一 `feedId`，也不会覆盖正式 ICS 数据。
+- 如需物理隔离 KV，也可另行执行 `npx wrangler kv namespace create CAL_FEEDS --env preview` 替换 `wrangler.toml` 中 `[[env.preview.kv_namespaces]]` 的 `id`（届时可移除 `KV_PREFIX`）。
 
 ```bash
 cd worker

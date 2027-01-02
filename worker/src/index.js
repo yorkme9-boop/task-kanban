@@ -4,6 +4,9 @@
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_STATE_BODY_BYTES = 1536 * 1024; // ~1.5 MB for full kanban state JSON
 const MAX_SNAPSHOTS = 20;
+const SNAPSHOT_MIN_INTERVAL_MS = 10 * 60 * 1000; // Save at most 1 periodic snapshot per 10 minutes
+const SNAPSHOT_TASK_DROP_COUNT = 5;              // Or when task count drops by >= 5
+const SNAPSHOT_TASK_DROP_RATIO = 0.2;            // Or when task count drops by >= 20%
 const KANBAN_DO_NAME = 'default';
 const MAX_EVENTS = 2000;
 const MAX_TITLE_LEN = 200;
@@ -448,6 +451,32 @@ export function validateKanbanState(rawState) {
   return { ok: true, state: normalized, stateJson };
 }
 
+function countTasksInStateJson(stateJson) {
+  try {
+    const parsed = JSON.parse(stateJson);
+    return parsed && Array.isArray(parsed.tasks) ? parsed.tasks.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function shouldSaveSnapshot({ lastSavedAt = '', prevTaskCount = 0, nextTaskCount = 0, nowMs = Date.now() } = {}) {
+  if (!lastSavedAt) return true;
+  const lastMs = Date.parse(lastSavedAt);
+  if (!Number.isFinite(lastMs) || nowMs - lastMs >= SNAPSHOT_MIN_INTERVAL_MS) return true;
+  const dropped = prevTaskCount - nextTaskCount;
+  if (dropped > 0 && prevTaskCount > 0) {
+    if (dropped >= SNAPSHOT_TASK_DROP_COUNT) return true;
+    if (dropped / prevTaskCount >= SNAPSHOT_TASK_DROP_RATIO) return true;
+  }
+  return false;
+}
+
+function kvKey(env, key) {
+  const prefix = env && typeof env.KV_PREFIX === 'string' ? env.KV_PREFIX : '';
+  return `${prefix}${key}`;
+}
+
 function doJson(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -498,6 +527,13 @@ export class KanbanStore {
     );
   }
 
+  getLatestSnapshotRow() {
+    const rows = this.sql
+      .exec('SELECT version, saved_at FROM snapshots ORDER BY version DESC LIMIT 1')
+      .toArray();
+    return rows.length ? rows[0] : null;
+  }
+
   saveSnapshot(version, updatedAt, stateJson, savedAt) {
     this.sql.exec(
       'INSERT OR REPLACE INTO snapshots (version, updated_at, state_json, saved_at) VALUES (?, ?, ?, ?)',
@@ -546,7 +582,8 @@ export class KanbanStore {
       if (!Number.isInteger(baseVersion) || baseVersion < 0 || typeof stateJson !== 'string') {
         return doJson({ ok: false, error: 'Invalid write payload' }, 400);
       }
-      const nowIso = new Date().toISOString();
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
       const result = this.ctx.storage.transactionSync(() => {
         const cur = this.getCurrentRow();
         const curVersion = cur ? cur.version : 0;
@@ -568,7 +605,15 @@ export class KanbanStore {
           };
         }
         if (cur && curVersion > 0) {
-          this.saveSnapshot(curVersion, curUpdatedAt, cur.state_json, nowIso);
+          const latestSnap = this.getLatestSnapshotRow();
+          if (shouldSaveSnapshot({
+            lastSavedAt: latestSnap ? latestSnap.saved_at : '',
+            prevTaskCount: countTasksInStateJson(cur.state_json),
+            nextTaskCount: countTasksInStateJson(stateJson),
+            nowMs
+          })) {
+            this.saveSnapshot(curVersion, curUpdatedAt, cur.state_json, nowIso);
+          }
         }
         const nextVersion = curVersion + 1;
         this.sql.exec(
@@ -768,11 +813,11 @@ export default {
       if (!TOKEN_RE.test(readToken)) {
         return new Response('Not Found', { status: 404 });
       }
-      const feedId = await env.CAL_FEEDS.get(`token:${readToken}`);
+      const feedId = await env.CAL_FEEDS.get(kvKey(env, `token:${readToken}`));
       if (!feedId || !FEED_ID_RE.test(feedId)) {
         return new Response('Not Found', { status: 404 });
       }
-      const rawFeed = await env.CAL_FEEDS.get(`feed:${feedId}`);
+      const rawFeed = await env.CAL_FEEDS.get(kvKey(env, `feed:${feedId}`));
       if (!rawFeed) {
         return new Response('Not Found', { status: 404 });
       }
@@ -810,7 +855,7 @@ export default {
         return jsonResponse(request, { ok: false, error: 'Invalid feedId format' }, 400);
       }
 
-      const feedKey = `feed:${feedId}`;
+      const feedKey = kvKey(env, `feed:${feedId}`);
 
       if (!subAction && method === 'PUT') {
         const bodyRes = await readBoundedText(request, MAX_BODY_BYTES);
@@ -844,7 +889,7 @@ export default {
         const storedFeed = { ...validated.feed, readToken };
         await env.CAL_FEEDS.put(feedKey, JSON.stringify(storedFeed));
         if (isNewToken) {
-          await env.CAL_FEEDS.put(`token:${readToken}`, feedId);
+          await env.CAL_FEEDS.put(kvKey(env, `token:${readToken}`), feedId);
         }
 
         const urls = buildSubscriptionUrls(request.url, readToken);
@@ -869,10 +914,10 @@ export default {
           ? { ...existing, updatedAt: new Date().toISOString(), readToken: newToken }
           : { v: 1, updatedAt: new Date().toISOString(), tz: DEFAULT_TZ, calName: DEFAULT_CAL_NAME, events: [], readToken: newToken };
 
-        await env.CAL_FEEDS.put(`token:${newToken}`, feedId);
+        await env.CAL_FEEDS.put(kvKey(env, `token:${newToken}`), feedId);
         await env.CAL_FEEDS.put(feedKey, JSON.stringify(nextFeed));
         if (oldToken && oldToken !== newToken) {
-          await env.CAL_FEEDS.delete(`token:${oldToken}`);
+          await env.CAL_FEEDS.delete(kvKey(env, `token:${oldToken}`));
         }
 
         const urls = buildSubscriptionUrls(request.url, newToken);
